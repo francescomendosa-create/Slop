@@ -11,9 +11,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Slop" />
-  <link rel="manifest" href="manifest.json?v=slop7" />
-  <link rel="apple-touch-icon" href="slop-touch.png?v=slop7" />
-  <link rel="icon" type="image/png" href="favicon.png?v=slop7" />
+  <link rel="manifest" href="manifest.json?v=slop8" />
+  <link rel="apple-touch-icon" href="slop-touch.png?v=slop8" />
+  <link rel="icon" type="image/png" href="favicon.png?v=slop8" />
   <style>
     :root {
       --bg: #0b1220;
@@ -265,45 +265,45 @@
     .totals {
       display: flex;
       flex-direction: column;
-      gap: 4px;
-      padding: 8px;
+      align-items: center;
+      gap: 2px;
+      padding: 10px 8px 12px;
       border-top: 1px solid var(--line);
       background: rgba(14, 116, 144, 0.18);
-      font-size: 0.78rem;
-      color: var(--muted);
-      font-weight: 650;
-    }
-    .totals-main {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
+      text-align: center;
     }
     .totals-kind {
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
-      line-height: 1.15;
+      letter-spacing: 0.06em;
+      line-height: 1.2;
+      color: var(--muted);
     }
-    .totals-main strong {
-      font-size: 1.25rem;
+    .totals-main strong,
+    #total-tons {
+      display: block;
+      font-size: 2.35rem;
+      font-weight: 900;
       color: var(--text);
       font-variant-numeric: tabular-nums;
-      line-height: 1.1;
+      line-height: 1;
+      letter-spacing: -0.02em;
     }
     .totals.scarico {
-      background: rgba(136, 19, 55, 0.35);
+      background: rgba(136, 19, 55, 0.4);
       border-top-color: #9f1239;
     }
     .totals.scarico .totals-kind,
-    .totals.scarico strong { color: #fecdd3; }
+    .totals.scarico #total-tons { color: #fecdd3; }
     .totals.carico {
-      background: rgba(6, 78, 59, 0.42);
+      background: rgba(6, 78, 59, 0.48);
       border-top-color: #065f46;
     }
     .totals.carico .totals-kind,
-    .totals.carico strong { color: #a7f3d0; }
+    .totals.carico #total-tons { color: #a7f3d0; }
     .totals-extra {
+      margin-top: 2px;
       font-size: 0.68rem;
       color: var(--muted);
       font-variant-numeric: tabular-nums;
@@ -330,10 +330,8 @@
     <div class="riscontro-title">Riscontro tonnellate</div>
     <ul class="riscontro-list" id="riscontro-list"></ul>
     <div class="totals" id="totals">
-      <div class="totals-main">
-        <span class="totals-kind" id="total-kind">PRODOTTO —</span>
-        <strong id="total-tons">—</strong>
-      </div>
+      <span class="totals-kind" id="total-kind">—</span>
+      <strong id="total-tons">—</strong>
       <div class="totals-extra" id="total-extra" hidden></div>
     </div>
   </section>
@@ -499,24 +497,31 @@
     extraEl.hidden = true;
     extraEl.textContent = '';
 
-    // Prodotto uscito (livello ↓) = SCARICATO; livello ↑ = CARICATO
-    if (totalScarico > 0 && totalCarico <= 0) {
+    // Numero grosso = tonnellate complessive; sopra dice se scaricato o caricato
+    var netto = totalScarico - totalCarico;
+    if (netto > 0) {
       totalsEl.classList.add('scarico');
-      kindEl.textContent = '↓ PRODOTTO SCARICATO';
-      totalEl.textContent = totalScarico.toFixed(1) + ' t';
-    } else if (totalCarico > 0 && totalScarico <= 0) {
+      kindEl.textContent = 'SCARICATO';
+      totalEl.textContent = netto.toFixed(1) + ' t';
+      if (totalCarico > 0) {
+        extraEl.hidden = false;
+        extraEl.textContent = 'scarico ' + totalScarico.toFixed(1) + ' − carico ' + totalCarico.toFixed(1);
+      }
+    } else if (netto < 0) {
       totalsEl.classList.add('carico');
-      kindEl.textContent = '↑ PRODOTTO CARICATO';
-      totalEl.textContent = totalCarico.toFixed(1) + ' t';
-    } else if (totalScarico > 0 && totalCarico > 0) {
-      totalsEl.classList.add('scarico');
-      kindEl.textContent = '↓ PRODOTTO SCARICATO';
-      totalEl.textContent = totalScarico.toFixed(1) + ' t';
+      kindEl.textContent = 'CARICATO';
+      totalEl.textContent = Math.abs(netto).toFixed(1) + ' t';
+      if (totalScarico > 0) {
+        extraEl.hidden = false;
+        extraEl.textContent = 'carico ' + totalCarico.toFixed(1) + ' − scarico ' + totalScarico.toFixed(1);
+      }
+    } else if (totalScarico > 0 || totalCarico > 0) {
+      kindEl.textContent = 'PAREGGIO';
+      totalEl.textContent = '0.0 t';
       extraEl.hidden = false;
-      extraEl.textContent = '↑ anche caricato ' + totalCarico.toFixed(1) + ' t · netto scaricato ' +
-        Math.max(0, totalScarico - totalCarico).toFixed(1) + ' t';
+      extraEl.textContent = 'scarico ' + totalScarico.toFixed(1) + ' = carico ' + totalCarico.toFixed(1);
     } else {
-      kindEl.textContent = 'PRODOTTO —';
+      kindEl.textContent = '—';
       totalEl.textContent = '0.0 t';
     }
   }
