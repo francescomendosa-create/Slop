@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <title>Slop</title>
+  <meta name="theme-color" content="#0e7490" />
+  <meta name="application-name" content="Slop" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Slop" />
+  <link rel="manifest" href="manifest.json?v=slop1" />
+  <link rel="apple-touch-icon" href="slop-touch.png?v=slop1" />
+  <link rel="icon" type="image/png" href="favicon.png?v=slop1" />
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #132033;
+      --panel-2: #1a2b42;
+      --line: #2a3f5c;
+      --text: #e8eef5;
+      --muted: #8fa3bb;
+      --accent: #22d3ee;
+      --accent-dim: #0e7490;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --in: #38bdf8;
+      --out: #fb7185;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background:
+        radial-gradient(1200px 500px at 10% -10%, rgba(14, 116, 144, 0.35), transparent 55%),
+        radial-gradient(900px 400px at 100% 0%, rgba(34, 211, 238, 0.12), transparent 50%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.35;
+      padding: 12px 12px calc(20px + env(safe-area-inset-bottom));
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 14px;
+      margin-bottom: 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand img {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.25);
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 750;
+      letter-spacing: 0.04em;
+    }
+    .sub {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+    .actions {
+      margin-left: auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button.primary {
+      background: linear-gradient(180deg, #14b8a6, var(--accent-dim));
+      border-color: #0f766e;
+      color: #ecfeff;
+    }
+    button:active { transform: translateY(1px); }
+    .status {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin: 0 0 12px;
+      min-height: 1.2em;
+    }
+    .status.ok { color: var(--ok); }
+    .status.warn { color: var(--warn); }
+    .status.err { color: var(--danger); }
+    .grid {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 900px) {
+      .grid { grid-template-columns: 1fr 1fr; }
+    }
+    .tank {
+      background: linear-gradient(180deg, var(--panel), var(--panel-2));
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .tank-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--line);
+    }
+    .tank-id {
+      font-size: 1.05rem;
+      font-weight: 750;
+      letter-spacing: 0.03em;
+    }
+    .coeff {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .coeff strong { color: var(--accent); font-weight: 700; }
+    .row {
+      display: grid;
+      grid-template-columns: 72px 1fr 96px;
+      gap: 8px;
+      align-items: end;
+      margin-bottom: 8px;
+    }
+    label {
+      display: block;
+      font-size: 0.7rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+    .field-label { padding-bottom: 10px; font-size: 0.78rem; color: var(--text); font-weight: 650; text-transform: none; letter-spacing: 0; }
+    input[type="number"],
+    input[type="time"],
+    input[type="text"] {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: #0a1422;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 1rem;
+      font-variant-numeric: tabular-nums;
+    }
+    input:focus {
+      outline: none;
+      border-color: var(--accent-dim);
+      box-shadow: 0 0 0 2px rgba(14, 116, 144, 0.35);
+    }
+    .result {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(14, 116, 144, 0.18);
+      border: 1px solid rgba(34, 211, 238, 0.25);
+    }
+    .tons {
+      font-size: 1.35rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .tons .unit { font-size: 0.85rem; font-weight: 650; color: var(--muted); margin-left: 4px; }
+    .dir {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .dir.carico { color: #a7f3d0; background: rgba(6, 78, 59, 0.55); border-color: #065f46; }
+    .dir.scarico { color: #fecdd3; background: rgba(136, 19, 55, 0.45); border-color: #9f1239; }
+    .dir.neutro { color: var(--muted); background: rgba(15, 23, 42, 0.5); border-color: var(--line); }
+    .meta {
+      width: 100%;
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    footer {
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 0.72rem;
+    }
+    .totals {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: rgba(15, 23, 42, 0.65);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      align-items: center;
+    }
+    .totals strong {
+      font-size: 1.1rem;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="slop-icon-192.png" alt="Slop" width="44" height="44" />
+      <div>
+        <h1>SLOP</h1>
+        <p class="sub">Delta livelli → tonnellate · serbatoi slop</p>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" class="primary" id="btn-reset-coeff">Ripristina coeff.</button>
+      <button type="button" id="btn-reset">Azzera valori</button>
+    </div>
+  </header>
+
+  <p class="status" id="status">App autonoma. Coefficienti = stessi valori usati in ServiceHub (TK10000 / TK10604 / TK10605 / TK10606A / TK10606B).</p>
+
+  <div class="grid" id="tanks"></div>
+
+  <div class="totals" id="totals" hidden>
+    <span>Totale movimentato</span>
+    <strong id="total-tons">—</strong>
+  </div>
+
+  <footer>
+    Formula ServiceHub: Δt = |livello_fin − livello_ini| / 1000 × coeff (t/m). Livelli in mm.
+  </footer>
+
+  <script>
+(function () {
+  'use strict';
+
+  var SLOP_TANKS = ['TK10000', 'TK10604', 'TK10605', 'TK10606A', 'TK10606B'];
+  var STATE_KEY = 'slop_entries_v1';
+  var COEFF_KEY = 'slop_coeffs_v1';
+
+  /** Stessi valori di TANK_DATABASE in ServiceHub (copia locale, app indipendente) */
+  var FALLBACK_COEFFS = {
+    TK10000: 36.48,
+    TK10604: 36.48,
+    TK10605: 36.48,
+    TK10606A: 30.72,
+    TK10606B: 30.72
+  };
+
+  var coeffs = Object.assign({}, FALLBACK_COEFFS);
+  var entries = {};
+
+  function parseNum(v) {
+    if (v == null || v === '') return null;
+    var n = parseFloat(String(v).replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function calcDeltaTons(tankId, startMm, endMm) {
+    var c = coeffs[tankId];
+    if (!c || !Number.isFinite(c)) return null;
+    var a = parseNum(startMm);
+    var b = parseNum(endMm);
+    if (a == null || b == null) return null;
+    return Math.round((Math.abs(b - a) / 1000 * c) * 10) / 10;
+  }
+
+  function direction(startMm, endMm) {
+    var a = parseNum(startMm);
+    var b = parseNum(endMm);
+    if (a == null || b == null || a === b) return 'neutro';
+    return b > a ? 'carico' : 'scarico';
+  }
+
+  function directionLabel(dir) {
+    if (dir === 'carico') return 'Carico ↑';
+    if (dir === 'scarico') return 'Scarico ↓';
+    return '—';
+  }
+
+  function nowTimeValue() {
+    var d = new Date();
+    var hh = String(d.getHours()).padStart(2, '0');
+    var mm = String(d.getMinutes()).padStart(2, '0');
+    return hh + ':' + mm;
+  }
+
+  function loadCoeffsFromStorage() {
+    try {
+      var raw = localStorage.getItem(COEFF_KEY);
+      if (!raw) return;
+      var parsed = JSON.parse(raw);
+      SLOP_TANKS.forEach(function (id) {
+        if (parsed && Number.isFinite(parsed[id])) coeffs[id] = parsed[id];
+      });
+    } catch (e) {}
+  }
+
+  function saveCoeffs() {
+    try { localStorage.setItem(COEFF_KEY, JSON.stringify(coeffs)); } catch (e) {}
+  }
+
+  function loadEntries() {
+    try {
+      var raw = localStorage.getItem(STATE_KEY);
+      entries = raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      entries = {};
+    }
+    SLOP_TANKS.forEach(function (id) {
+      if (!entries[id]) {
+        entries[id] = { start: '', startTime: '', end: '', endTime: '' };
+      }
+    });
+  }
+
+  function saveEntries() {
+    try { localStorage.setItem(STATE_KEY, JSON.stringify(entries)); } catch (e) {}
+  }
+
+  function setStatus(msg, kind) {
+    var el = document.getElementById('status');
+    el.textContent = msg;
+    el.className = 'status' + (kind ? ' ' + kind : '');
+  }
+
+  function resetCoeffs() {
+    coeffs = Object.assign({}, FALLBACK_COEFFS);
+    saveCoeffs();
+    setStatus('Coefficienti ripristinati ai valori ServiceHub (copia locale).', 'ok');
+    render();
+  }
+
+  function updateResults() {
+    var total = 0;
+    var counted = 0;
+    SLOP_TANKS.forEach(function (id) {
+      var e = entries[id] || {};
+      var tons = calcDeltaTons(id, e.start, e.end);
+      var dir = direction(e.start, e.end);
+      if (tons != null) {
+        total += tons;
+        counted++;
+      }
+      var card = document.querySelector('.tank[data-tank="' + id + '"]');
+      if (!card) return;
+      var tonsEl = card.querySelector('.tons');
+      var dirEl = card.querySelector('.dir');
+      var metaEl = card.querySelector('.meta');
+      var coeffEl = card.querySelector('.coeff strong');
+      if (coeffEl) coeffEl.textContent = Number(coeffs[id]).toFixed(2);
+      if (tonsEl) tonsEl.innerHTML = (tons == null ? '—' : tons.toFixed(1)) + '<span class="unit">t</span>';
+      if (dirEl) {
+        dirEl.className = 'dir ' + dir;
+        dirEl.textContent = directionLabel(dir);
+      }
+      if (metaEl) {
+        metaEl.textContent = (e.startTime || e.endTime)
+          ? ((e.startTime || '—') + ' → ' + (e.endTime || '—'))
+          : 'Inserisci livelli e orari';
+      }
+    });
+    var totals = document.getElementById('totals');
+    var totalEl = document.getElementById('total-tons');
+    if (counted) {
+      totals.hidden = false;
+      totalEl.textContent = total.toFixed(1) + ' t';
+    } else {
+      totals.hidden = true;
+    }
+  }
+
+  function bindCard(card, id) {
+    card.querySelectorAll('input').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var field = inp.getAttribute('data-f');
+        if (!entries[id]) entries[id] = {};
+        entries[id][field] = inp.value;
+        saveEntries();
+        updateResults();
+      });
+      inp.addEventListener('focus', function () {
+        if (inp.type === 'time' && !inp.value) {
+          inp.value = nowTimeValue();
+          if (!entries[id]) entries[id] = {};
+          entries[id][inp.getAttribute('data-f')] = inp.value;
+          saveEntries();
+          updateResults();
+        }
+      });
+    });
+  }
+
+  function render() {
+    var root = document.getElementById('tanks');
+    root.innerHTML = '';
+
+    SLOP_TANKS.forEach(function (id) {
+      var e = entries[id] || { start: '', startTime: '', end: '', endTime: '' };
+      var card = document.createElement('article');
+      card.className = 'tank';
+      card.dataset.tank = id;
+      card.innerHTML =
+        '<div class="tank-head">' +
+          '<div class="tank-id">' + id + '</div>' +
+          '<div class="coeff">coeff <strong>' + Number(coeffs[id]).toFixed(2) + '</strong> t/m</div>' +
+        '</div>' +
+        '<div class="row">' +
+          '<div class="field-label">Iniziale</div>' +
+          '<div><label>Livello mm</label><input type="number" inputmode="decimal" step="any" data-f="start" value="' + (e.start ?? '') + '" placeholder="mm"></div>' +
+          '<div><label>Orario</label><input type="time" data-f="startTime" value="' + (e.startTime || '') + '"></div>' +
+        '</div>' +
+        '<div class="row">' +
+          '<div class="field-label">Finale</div>' +
+          '<div><label>Livello mm</label><input type="number" inputmode="decimal" step="any" data-f="end" value="' + (e.end ?? '') + '" placeholder="mm"></div>' +
+          '<div><label>Orario</label><input type="time" data-f="endTime" value="' + (e.endTime || '') + '"></div>' +
+        '</div>' +
+        '<div class="result">' +
+          '<div class="tons">—<span class="unit">t</span></div>' +
+          '<span class="dir neutro">—</span>' +
+          '<div class="meta">Inserisci livelli e orari</div>' +
+        '</div>';
+      bindCard(card, id);
+      root.appendChild(card);
+    });
+    updateResults();
+  }
+
+  document.getElementById('btn-reset-coeff').addEventListener('click', resetCoeffs);
+  document.getElementById('btn-reset').addEventListener('click', function () {
+    SLOP_TANKS.forEach(function (id) {
+      entries[id] = { start: '', startTime: '', end: '', endTime: '' };
+    });
+    saveEntries();
+    setStatus('Valori azzerati. Coefficienti invariati.', 'ok');
+    render();
+  });
+
+  loadCoeffsFromStorage();
+  loadEntries();
+  render();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    });
+  }
+})();
+  </script>
+</body>
+</html>
