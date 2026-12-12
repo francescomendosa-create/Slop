@@ -11,9 +11,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Slop" />
-  <link rel="manifest" href="manifest.json?v=slop2" />
-  <link rel="apple-touch-icon" href="slop-touch.png?v=slop2" />
-  <link rel="icon" type="image/png" href="favicon.png?v=slop2" />
+  <link rel="manifest" href="manifest.json?v=slop3" />
+  <link rel="apple-touch-icon" href="slop-touch.png?v=slop3" />
+  <link rel="icon" type="image/png" href="favicon.png?v=slop3" />
   <style>
     :root {
       --bg: #0b1220;
@@ -192,23 +192,74 @@
       display: none;
     }
     footer { display: none; }
-    .totals {
+    .riscontro {
       position: sticky;
       bottom: 0;
-      margin-top: 6px;
-      padding: 7px 10px;
-      border-radius: 8px;
+      margin-top: 8px;
       border: 1px solid var(--line);
-      background: rgba(11, 18, 32, 0.96);
+      border-radius: 8px;
+      background: rgba(11, 18, 32, 0.97);
+      overflow: hidden;
+    }
+    .riscontro-title {
+      padding: 5px 8px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 1px solid var(--line);
+    }
+    .riscontro-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .riscontro-list li {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 6px;
+      align-items: center;
+      padding: 5px 8px;
+      border-bottom: 1px solid rgba(42, 63, 92, 0.55);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.78rem;
+    }
+    .riscontro-list li:last-child { border-bottom: none; }
+    .riscontro-list .rk { font-weight: 700; }
+    .riscontro-list .rt {
+      font-weight: 800;
+      text-align: right;
+      min-width: 3.6em;
+    }
+    .riscontro-list .rt.empty { color: var(--muted); font-weight: 600; }
+    .riscontro-list .rd {
+      font-size: 0.62rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 5px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      text-align: center;
+      min-width: 4.6em;
+    }
+    .riscontro-list .rd.carico { color: #a7f3d0; background: rgba(6, 78, 59, 0.55); border-color: #065f46; }
+    .riscontro-list .rd.scarico { color: #fecdd3; background: rgba(136, 19, 55, 0.45); border-color: #9f1239; }
+    .riscontro-list .rd.neutro { color: var(--muted); background: rgba(15, 23, 42, 0.5); border-color: var(--line); }
+    .totals {
       display: flex;
       gap: 8px;
       align-items: center;
-      font-size: 0.75rem;
+      padding: 7px 8px;
+      border-top: 1px solid var(--line);
+      background: rgba(14, 116, 144, 0.18);
+      font-size: 0.78rem;
       color: var(--muted);
+      font-weight: 650;
     }
     .totals strong {
       margin-left: auto;
-      font-size: 1rem;
+      font-size: 1.05rem;
       color: var(--text);
       font-variant-numeric: tabular-nums;
     }
@@ -230,10 +281,14 @@
 
   <div class="grid" id="tanks"></div>
 
-  <div class="totals" id="totals" hidden>
-    <span>Totale</span>
-    <strong id="total-tons">—</strong>
-  </div>
+  <section class="riscontro" id="riscontro" hidden>
+    <div class="riscontro-title">Riscontro tonnellate</div>
+    <ul class="riscontro-list" id="riscontro-list"></ul>
+    <div class="totals" id="totals">
+      <span>Totale</span>
+      <strong id="total-tons">—</strong>
+    </div>
+  </section>
 
   <script>
 (function () {
@@ -339,6 +394,9 @@
   function updateResults() {
     var total = 0;
     var counted = 0;
+    var list = document.getElementById('riscontro-list');
+    list.innerHTML = '';
+
     SLOP_TANKS.forEach(function (id) {
       var e = entries[id] || {};
       var tons = calcDeltaTons(id, e.start, e.end);
@@ -347,31 +405,41 @@
         total += tons;
         counted++;
       }
+
       var card = document.querySelector('.tank[data-tank="' + id + '"]');
-      if (!card) return;
-      var tonsEl = card.querySelector('.tons');
-      var dirEl = card.querySelector('.dir');
-      var metaEl = card.querySelector('.meta');
-      var coeffEl = card.querySelector('.coeff strong');
-      if (coeffEl) coeffEl.textContent = Number(coeffs[id]).toFixed(2);
-      if (tonsEl) tonsEl.innerHTML = (tons == null ? '—' : tons.toFixed(1)) + '<span class="unit">t</span>';
-      if (dirEl) {
-        dirEl.className = 'dir ' + dir;
-        dirEl.textContent = directionLabel(dir);
+      if (card) {
+        var tonsEl = card.querySelector('.tons');
+        var dirEl = card.querySelector('.dir');
+        var metaEl = card.querySelector('.meta');
+        var coeffEl = card.querySelector('.coeff strong');
+        if (coeffEl) coeffEl.textContent = Number(coeffs[id]).toFixed(2);
+        if (tonsEl) tonsEl.innerHTML = (tons == null ? '—' : tons.toFixed(1)) + '<span class="unit">t</span>';
+        if (dirEl) {
+          dirEl.className = 'dir ' + dir;
+          dirEl.textContent = directionLabel(dir);
+        }
+        if (metaEl) {
+          metaEl.textContent = (e.startTime || e.endTime)
+            ? ((e.startTime || '—') + ' → ' + (e.endTime || '—'))
+            : 'Inserisci livelli e orari';
+        }
       }
-      if (metaEl) {
-        metaEl.textContent = (e.startTime || e.endTime)
-          ? ((e.startTime || '—') + ' → ' + (e.endTime || '—'))
-          : 'Inserisci livelli e orari';
-      }
+
+      var li = document.createElement('li');
+      li.innerHTML =
+        '<span class="rk">' + id + '</span>' +
+        '<span class="rt' + (tons == null ? ' empty' : '') + '">' + (tons == null ? '—' : tons.toFixed(1) + ' t') + '</span>' +
+        '<span class="rd ' + dir + '">' + directionLabel(dir) + '</span>';
+      list.appendChild(li);
     });
-    var totals = document.getElementById('totals');
+
+    var box = document.getElementById('riscontro');
     var totalEl = document.getElementById('total-tons');
     if (counted) {
-      totals.hidden = false;
+      box.hidden = false;
       totalEl.textContent = total.toFixed(1) + ' t';
     } else {
-      totals.hidden = true;
+      box.hidden = true;
     }
   }
 
