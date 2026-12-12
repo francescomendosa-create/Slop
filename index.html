@@ -11,9 +11,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Slop" />
-  <link rel="manifest" href="manifest.json?v=slop3" />
-  <link rel="apple-touch-icon" href="slop-touch.png?v=slop3" />
-  <link rel="icon" type="image/png" href="favicon.png?v=slop3" />
+  <link rel="manifest" href="manifest.json?v=slop4" />
+  <link rel="apple-touch-icon" href="slop-touch.png?v=slop4" />
+  <link rel="icon" type="image/png" href="favicon.png?v=slop4" />
   <style>
     :root {
       --bg: #0b1220;
@@ -120,6 +120,20 @@
       font-weight: 750;
       letter-spacing: 0.02em;
     }
+    .tank-head-left {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+    button.tank-reset {
+      padding: 3px 6px;
+      font-size: 0.6rem;
+      line-height: 1;
+      border-radius: 5px;
+      color: var(--muted);
+    }
+    button.tank-reset:active { color: var(--text); }
     .coeff {
       font-size: 0.65rem;
       color: var(--muted);
@@ -443,7 +457,22 @@
     }
   }
 
+  function resetTank(id) {
+    entries[id] = { start: '', startTime: '', end: '', endTime: '' };
+    saveEntries();
+    var card = document.querySelector('.tank[data-tank="' + id + '"]');
+    if (card) {
+      card.querySelectorAll('input').forEach(function (inp) { inp.value = ''; });
+    }
+    updateResults();
+    setStatus('Reset ' + id, 'ok');
+  }
+
   function bindCard(card, id) {
+    var resetBtn = card.querySelector('.tank-reset');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () { resetTank(id); });
+    }
     card.querySelectorAll('input').forEach(function (inp) {
       inp.addEventListener('input', function () {
         var field = inp.getAttribute('data-f');
@@ -475,7 +504,10 @@
       card.dataset.tank = id;
       card.innerHTML =
         '<div class="tank-head">' +
-          '<div class="tank-id">' + id + '</div>' +
+          '<div class="tank-head-left">' +
+            '<div class="tank-id">' + id + '</div>' +
+            '<button type="button" class="tank-reset" title="Azzera ' + id + '">Reset</button>' +
+          '</div>' +
           '<div class="coeff"><strong>' + Number(coeffs[id]).toFixed(2) + '</strong> t/m</div>' +
         '</div>' +
         '<div class="row">' +
