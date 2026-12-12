@@ -1,5 +1,5 @@
 /* Slop service worker — cache statica per uso offline / installazione PWA */
-const CACHE = 'slop-v1';
+const CACHE = 'slop-v2';
 const ASSETS = [
   './',
   './index.html',

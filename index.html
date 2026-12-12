@@ -11,9 +11,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Slop" />
-  <link rel="manifest" href="manifest.json?v=slop1" />
-  <link rel="apple-touch-icon" href="slop-touch.png?v=slop1" />
-  <link rel="icon" type="image/png" href="favicon.png?v=slop1" />
+  <link rel="manifest" href="manifest.json?v=slop2" />
+  <link rel="apple-touch-icon" href="slop-touch.png?v=slop2" />
+  <link rel="icon" type="image/png" href="favicon.png?v=slop2" />
   <style>
     :root {
       --bg: #0b1220;
@@ -27,133 +27,119 @@
       --ok: #34d399;
       --warn: #fbbf24;
       --danger: #f87171;
-      --in: #38bdf8;
-      --out: #fb7185;
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; min-height: 100%; }
     body {
       font-family: "Segoe UI", system-ui, sans-serif;
-      background:
-        radial-gradient(1200px 500px at 10% -10%, rgba(14, 116, 144, 0.35), transparent 55%),
-        radial-gradient(900px 400px at 100% 0%, rgba(34, 211, 238, 0.12), transparent 50%),
-        var(--bg);
+      background: var(--bg);
       color: var(--text);
-      line-height: 1.35;
-      padding: 12px 12px calc(20px + env(safe-area-inset-bottom));
+      line-height: 1.2;
+      padding: max(6px, env(safe-area-inset-top)) 6px calc(8px + env(safe-area-inset-bottom));
     }
     header {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      gap: 10px 14px;
-      margin-bottom: 14px;
+      gap: 6px;
+      margin-bottom: 6px;
     }
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 6px;
+      min-width: 0;
     }
     .brand img {
-      width: 44px;
-      height: 44px;
-      border-radius: 10px;
-      box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.25);
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      flex-shrink: 0;
     }
     h1 {
       margin: 0;
-      font-size: 1.35rem;
+      font-size: 0.95rem;
       font-weight: 750;
       letter-spacing: 0.04em;
-    }
-    .sub {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.78rem;
     }
     .actions {
       margin-left: auto;
       display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
+      gap: 4px;
+      flex-shrink: 0;
     }
     button {
       appearance: none;
       border: 1px solid var(--line);
       background: var(--panel-2);
       color: var(--text);
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 0.82rem;
-      font-weight: 600;
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 0.68rem;
+      font-weight: 650;
       cursor: pointer;
       touch-action: manipulation;
+      white-space: nowrap;
     }
     button.primary {
-      background: linear-gradient(180deg, #14b8a6, var(--accent-dim));
+      background: var(--accent-dim);
       border-color: #0f766e;
       color: #ecfeff;
     }
-    button:active { transform: translateY(1px); }
+    button:active { opacity: 0.85; }
     .status {
-      font-size: 0.78rem;
+      font-size: 0.65rem;
       color: var(--muted);
-      margin: 0 0 12px;
-      min-height: 1.2em;
+      margin: 0 0 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .status.ok { color: var(--ok); }
     .status.warn { color: var(--warn); }
     .status.err { color: var(--danger); }
     .grid {
       display: grid;
-      gap: 12px;
+      gap: 6px;
       grid-template-columns: 1fr;
     }
-    @media (min-width: 900px) {
-      .grid { grid-template-columns: 1fr 1fr; }
-    }
     .tank {
-      background: linear-gradient(180deg, var(--panel), var(--panel-2));
+      background: var(--panel);
       border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 12px;
+      border-radius: 8px;
+      padding: 6px 7px 7px;
     }
     .tank-head {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 10px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--line);
+      gap: 6px;
+      margin-bottom: 5px;
     }
     .tank-id {
-      font-size: 1.05rem;
+      font-size: 0.82rem;
       font-weight: 750;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.02em;
     }
     .coeff {
-      font-size: 0.78rem;
+      font-size: 0.65rem;
       color: var(--muted);
       font-variant-numeric: tabular-nums;
     }
     .coeff strong { color: var(--accent); font-weight: 700; }
     .row {
       display: grid;
-      grid-template-columns: 72px 1fr 96px;
-      gap: 8px;
-      align-items: end;
-      margin-bottom: 8px;
-    }
-    label {
-      display: block;
-      font-size: 0.7rem;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+      grid-template-columns: 28px 1fr 72px;
+      gap: 4px;
+      align-items: center;
       margin-bottom: 4px;
     }
-    .field-label { padding-bottom: 10px; font-size: 0.78rem; color: var(--text); font-weight: 650; text-transform: none; letter-spacing: 0; }
+    .field-label {
+      font-size: 0.65rem;
+      color: var(--muted);
+      font-weight: 650;
+      text-transform: uppercase;
+    }
+    label { display: none; }
     input[type="number"],
     input[type="time"],
     input[type="text"] {
@@ -161,70 +147,69 @@
       border: 1px solid var(--line);
       background: #0a1422;
       color: var(--text);
-      border-radius: 8px;
-      padding: 9px 10px;
-      font-size: 1rem;
+      border-radius: 6px;
+      padding: 6px 6px;
+      font-size: 16px; /* evita zoom iOS */
       font-variant-numeric: tabular-nums;
+      min-height: 34px;
     }
+    input[type="time"] { padding-left: 4px; padding-right: 2px; }
     input:focus {
       outline: none;
       border-color: var(--accent-dim);
-      box-shadow: 0 0 0 2px rgba(14, 116, 144, 0.35);
     }
     .result {
-      margin-top: 10px;
+      margin-top: 5px;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 10px 12px;
-      border-radius: 10px;
+      gap: 6px;
+      padding: 5px 7px;
+      border-radius: 6px;
       background: rgba(14, 116, 144, 0.18);
-      border: 1px solid rgba(34, 211, 238, 0.25);
+      border: 1px solid rgba(34, 211, 238, 0.22);
     }
     .tons {
-      font-size: 1.35rem;
+      font-size: 1.05rem;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
+      line-height: 1;
     }
-    .tons .unit { font-size: 0.85rem; font-weight: 650; color: var(--muted); margin-left: 4px; }
+    .tons .unit { font-size: 0.7rem; font-weight: 650; color: var(--muted); margin-left: 2px; }
     .dir {
-      font-size: 0.78rem;
+      font-size: 0.62rem;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
-      padding: 4px 8px;
+      letter-spacing: 0.03em;
+      padding: 2px 6px;
       border-radius: 999px;
       border: 1px solid transparent;
+      margin-left: auto;
     }
     .dir.carico { color: #a7f3d0; background: rgba(6, 78, 59, 0.55); border-color: #065f46; }
     .dir.scarico { color: #fecdd3; background: rgba(136, 19, 55, 0.45); border-color: #9f1239; }
     .dir.neutro { color: var(--muted); background: rgba(15, 23, 42, 0.5); border-color: var(--line); }
     .meta {
-      width: 100%;
+      display: none;
+    }
+    footer { display: none; }
+    .totals {
+      position: sticky;
+      bottom: 0;
+      margin-top: 6px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: rgba(11, 18, 32, 0.96);
+      display: flex;
+      gap: 8px;
+      align-items: center;
       font-size: 0.75rem;
       color: var(--muted);
-      font-variant-numeric: tabular-nums;
-    }
-    footer {
-      margin-top: 16px;
-      color: var(--muted);
-      font-size: 0.72rem;
-    }
-    .totals {
-      margin-top: 14px;
-      padding: 12px 14px;
-      border-radius: 12px;
-      border: 1px solid var(--line);
-      background: rgba(15, 23, 42, 0.65);
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px 18px;
-      align-items: center;
     }
     .totals strong {
-      font-size: 1.1rem;
+      margin-left: auto;
+      font-size: 1rem;
+      color: var(--text);
       font-variant-numeric: tabular-nums;
     }
   </style>
@@ -232,30 +217,23 @@
 <body>
   <header>
     <div class="brand">
-      <img src="slop-icon-192.png" alt="Slop" width="44" height="44" />
-      <div>
-        <h1>SLOP</h1>
-        <p class="sub">Delta livelli → tonnellate · serbatoi slop</p>
-      </div>
+      <img src="slop-icon-192.png" alt="Slop" width="28" height="28" />
+      <h1>SLOP</h1>
     </div>
     <div class="actions">
-      <button type="button" class="primary" id="btn-reset-coeff">Ripristina coeff.</button>
-      <button type="button" id="btn-reset">Azzera valori</button>
+      <button type="button" class="primary" id="btn-reset-coeff">Coeff.</button>
+      <button type="button" id="btn-reset">Azzera</button>
     </div>
   </header>
 
-  <p class="status" id="status">App autonoma. Coefficienti = stessi valori usati in ServiceHub (TK10000 / TK10604 / TK10605 / TK10606A / TK10606B).</p>
+  <p class="status" id="status">mm → tonnellate · coeff. ServiceHub</p>
 
   <div class="grid" id="tanks"></div>
 
   <div class="totals" id="totals" hidden>
-    <span>Totale movimentato</span>
+    <span>Totale</span>
     <strong id="total-tons">—</strong>
   </div>
-
-  <footer>
-    Formula ServiceHub: Δt = |livello_fin − livello_ini| / 1000 × coeff (t/m). Livelli in mm.
-  </footer>
 
   <script>
 (function () {
@@ -300,8 +278,8 @@
   }
 
   function directionLabel(dir) {
-    if (dir === 'carico') return 'Carico ↑';
-    if (dir === 'scarico') return 'Scarico ↓';
+    if (dir === 'carico') return '↑ Carico';
+    if (dir === 'scarico') return '↓ Scarico';
     return '—';
   }
 
@@ -430,22 +408,22 @@
       card.innerHTML =
         '<div class="tank-head">' +
           '<div class="tank-id">' + id + '</div>' +
-          '<div class="coeff">coeff <strong>' + Number(coeffs[id]).toFixed(2) + '</strong> t/m</div>' +
+          '<div class="coeff"><strong>' + Number(coeffs[id]).toFixed(2) + '</strong> t/m</div>' +
         '</div>' +
         '<div class="row">' +
-          '<div class="field-label">Iniziale</div>' +
-          '<div><label>Livello mm</label><input type="number" inputmode="decimal" step="any" data-f="start" value="' + (e.start ?? '') + '" placeholder="mm"></div>' +
-          '<div><label>Orario</label><input type="time" data-f="startTime" value="' + (e.startTime || '') + '"></div>' +
+          '<div class="field-label">Ini</div>' +
+          '<div><label>mm</label><input type="number" inputmode="decimal" step="any" data-f="start" value="' + (e.start ?? '') + '" placeholder="mm"></div>' +
+          '<div><label>ora</label><input type="time" data-f="startTime" value="' + (e.startTime || '') + '"></div>' +
         '</div>' +
         '<div class="row">' +
-          '<div class="field-label">Finale</div>' +
-          '<div><label>Livello mm</label><input type="number" inputmode="decimal" step="any" data-f="end" value="' + (e.end ?? '') + '" placeholder="mm"></div>' +
-          '<div><label>Orario</label><input type="time" data-f="endTime" value="' + (e.endTime || '') + '"></div>' +
+          '<div class="field-label">Fin</div>' +
+          '<div><label>mm</label><input type="number" inputmode="decimal" step="any" data-f="end" value="' + (e.end ?? '') + '" placeholder="mm"></div>' +
+          '<div><label>ora</label><input type="time" data-f="endTime" value="' + (e.endTime || '') + '"></div>' +
         '</div>' +
         '<div class="result">' +
           '<div class="tons">—<span class="unit">t</span></div>' +
           '<span class="dir neutro">—</span>' +
-          '<div class="meta">Inserisci livelli e orari</div>' +
+          '<div class="meta"></div>' +
         '</div>';
       bindCard(card, id);
       root.appendChild(card);
