@@ -11,9 +11,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Slop" />
-  <link rel="manifest" href="manifest.json?v=slop8" />
-  <link rel="apple-touch-icon" href="slop-touch.png?v=slop8" />
-  <link rel="icon" type="image/png" href="favicon.png?v=slop8" />
+  <link rel="manifest" href="manifest.json?v=slop9" />
+  <link rel="apple-touch-icon" href="slop-touch.png?v=slop9" />
+  <link rel="icon" type="image/png" href="favicon.png?v=slop9" />
   <style>
     :root {
       --bg: #0b1220;
@@ -497,31 +497,29 @@
     extraEl.hidden = true;
     extraEl.textContent = '';
 
-    // Numero grosso = tonnellate complessive; sopra dice se scaricato o caricato
+    // Numero grosso = NETTO (scarico − carico) = quanto hai scaricato alla fine
     var netto = totalScarico - totalCarico;
     if (netto > 0) {
       totalsEl.classList.add('scarico');
-      kindEl.textContent = 'SCARICATO';
+      kindEl.textContent = 'NETTO SCARICATO';
       totalEl.textContent = netto.toFixed(1) + ' t';
-      if (totalCarico > 0) {
+      if (totalCarico > 0 || totalScarico !== netto) {
         extraEl.hidden = false;
-        extraEl.textContent = 'scarico ' + totalScarico.toFixed(1) + ' − carico ' + totalCarico.toFixed(1);
+        extraEl.textContent = 'scarico ' + totalScarico.toFixed(1) + ' t − carico ' + totalCarico.toFixed(1) + ' t';
       }
     } else if (netto < 0) {
       totalsEl.classList.add('carico');
-      kindEl.textContent = 'CARICATO';
+      kindEl.textContent = 'NETTO CARICATO';
       totalEl.textContent = Math.abs(netto).toFixed(1) + ' t';
-      if (totalScarico > 0) {
-        extraEl.hidden = false;
-        extraEl.textContent = 'carico ' + totalCarico.toFixed(1) + ' − scarico ' + totalScarico.toFixed(1);
-      }
+      extraEl.hidden = false;
+      extraEl.textContent = 'carico ' + totalCarico.toFixed(1) + ' t − scarico ' + totalScarico.toFixed(1) + ' t';
     } else if (totalScarico > 0 || totalCarico > 0) {
-      kindEl.textContent = 'PAREGGIO';
+      kindEl.textContent = 'NETTO SCARICATO';
       totalEl.textContent = '0.0 t';
       extraEl.hidden = false;
-      extraEl.textContent = 'scarico ' + totalScarico.toFixed(1) + ' = carico ' + totalCarico.toFixed(1);
+      extraEl.textContent = 'scarico ' + totalScarico.toFixed(1) + ' t = carico ' + totalCarico.toFixed(1) + ' t';
     } else {
-      kindEl.textContent = '—';
+      kindEl.textContent = 'NETTO SCARICATO';
       totalEl.textContent = '0.0 t';
     }
   }
