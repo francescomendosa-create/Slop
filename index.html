@@ -12,9 +12,9 @@
   <!-- black (opaco): evita blur/trasparenza della status bar sopra i contenuti -->
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="Slop" />
-  <link rel="manifest" href="manifest.json?v=slop15" />
-  <link rel="apple-touch-icon" href="slop-touch.png?v=slop15" />
-  <link rel="icon" type="image/png" href="favicon.png?v=slop15" />
+  <link rel="manifest" href="manifest.json?v=slop16" />
+  <link rel="apple-touch-icon" href="slop-touch.png?v=slop16" />
+  <link rel="icon" type="image/png" href="favicon.png?v=slop16" />
   <style>
     :root {
       --bg: #0b1220;
@@ -534,17 +534,64 @@
     return dest || '';
   }
 
+  /** Tonnellate trasferite verso il sistema di carica (ogni feed contato 1 volta). */
+  function transferIntoChargeSystem() {
+    var sum = 0;
+    SLOP_TANKS.forEach(function (id) {
+      if (!FEED_TANKS[id]) return;
+      var e = entries[id] || {};
+      var dest = e.transferTo || '';
+      if (!dest) return;
+      if (dest !== 'PARALLELO' && !CHARGE_TANKS[dest]) return;
+      var tons = calcDeltaTons(id, e.start, e.end);
+      var dir = direction(e.start, e.end);
+      if (tons != null && dir === 'scarico') sum += tons;
+    });
+    return Math.round(sum * 10) / 10;
+  }
+
+  /** Δ livello totale TK10000+TK10604 (positivo = salgono). */
+  function chargeSystemDelta() {
+    var sum = 0;
+    var any = false;
+    CHARGE_LIST.forEach(function (id) {
+      var e = entries[id] || {};
+      var s = calcSignedTons(id, e.start, e.end);
+      if (s != null) {
+        sum += s;
+        any = true;
+      }
+    });
+    if (!any) return null;
+    return Math.round(sum * 10) / 10;
+  }
+
   /**
-   * Bilancio TK di carica (trasferimento + consumo in contemporanea):
-   * scarico effettivo = trasferimenti_in − Δlivello_osservato
-   * (Δ > 0 se il livello sale per ingresso interno)
+   * Bilancio di SISTEMA (i due TK di carica in parallelo insieme):
+   * netto = trasferimenti_in − Δlivello_totale
+   * >0 scarico effettivo, <0 accumulo. Mai i due insieme da split 50/50.
    */
-  function chargeBurnedTons(chargeId) {
-    var e = entries[chargeId] || {};
-    var signed = calcSignedTons(chargeId, e.start, e.end);
-    if (signed == null) return null;
-    var xin = transferInTo(chargeId);
-    return Math.round((xin - signed) * 10) / 10;
+  function chargeSystemNet() {
+    var delta = chargeSystemDelta();
+    if (delta == null) return null;
+    var xin = transferIntoChargeSystem();
+    return Math.round((xin - delta) * 10) / 10;
+  }
+
+  /** Solo informativo per card: ingresso attribuito a quel TK. */
+  function transferInTo(chargeId) {
+    var sum = 0;
+    SLOP_TANKS.forEach(function (id) {
+      if (!FEED_TANKS[id]) return;
+      var e = entries[id] || {};
+      var dest = e.transferTo || '';
+      var tons = calcDeltaTons(id, e.start, e.end);
+      var dir = direction(e.start, e.end);
+      if (tons == null || dir !== 'scarico') return;
+      if (dest === chargeId) sum += tons;
+      else if (dest === 'PARALLELO') sum += tons / 2;
+    });
+    return Math.round(sum * 10) / 10;
   }
 
   function nowTimeValue() {
@@ -645,24 +692,7 @@
     render();
   }
 
-  function transferInTo(chargeId) {
-    var sum = 0;
-    SLOP_TANKS.forEach(function (id) {
-      if (!FEED_TANKS[id]) return;
-      var e = entries[id] || {};
-      var dest = e.transferTo || '';
-      var tons = calcDeltaTons(id, e.start, e.end);
-      var dir = direction(e.start, e.end);
-      if (tons == null || dir !== 'scarico') return;
-      if (dest === chargeId) sum += tons;
-      else if (dest === 'PARALLELO') sum += tons / 2; // TK10000 e TK10604 in parallelo
-    });
-    return Math.round(sum * 10) / 10;
-  }
-
   function updateResults() {
-    var bruciatoTot = 0;
-    var accumuloTot = 0;
     var transferTons = 0;
     var otherScarico = 0;
     var counted = 0;
@@ -670,24 +700,22 @@
     var list = document.getElementById('riscontro-list');
     list.innerHTML = '';
 
+    var xinSys = transferIntoChargeSystem();
+    var deltaSys = chargeSystemDelta();
+    var netSys = chargeSystemNet();
+
     SLOP_TANKS.forEach(function (id) {
       var e = entries[id] || {};
       var tons = calcDeltaTons(id, e.start, e.end);
       var signed = calcSignedTons(id, e.start, e.end);
       var dir = direction(e.start, e.end);
       var isXfer = !!(FEED_TANKS[id] && e.transferTo && dir === 'scarico' && tons != null);
-      var burned = CHARGE_TANKS[id] ? chargeBurnedTons(id) : null;
       var xin = CHARGE_TANKS[id] ? transferInTo(id) : 0;
 
       if (tons != null) {
         counted++;
         if (isXfer) transferTons += tons;
         else if (!CHARGE_TANKS[id] && dir === 'scarico') otherScarico += tons;
-      }
-      if (burned != null) {
-        counted++;
-        if (burned > 0) bruciatoTot += burned;
-        else if (burned < 0) accumuloTot += Math.abs(burned);
       }
 
       var card = document.querySelector('.tank[data-tank="' + id + '"]');
@@ -699,32 +727,17 @@
         var badge = card.querySelector('.xfer-badge');
         if (coeffEl) coeffEl.textContent = Number(coeffs[id]).toFixed(2);
 
-        if (CHARGE_TANKS[id] && burned != null) {
-          // In card: bruciato effettivo (bilancio), non solo Δ livello
-          tonsEl.innerHTML = Math.max(0, burned).toFixed(1) + '<span class="unit">t</span>';
-          if (burned > 0) {
-            dirEl.className = 'dir scarico';
-            dirEl.textContent = 'Effettivo';
-          } else if (burned < 0) {
-            dirEl.className = 'dir carico';
-            dirEl.textContent = '↑ Netto +';
-            tonsEl.innerHTML = Math.abs(burned).toFixed(1) + '<span class="unit">t</span>';
-          } else {
-            dirEl.className = 'dir neutro';
-            dirEl.textContent = 'Pareggio';
-          }
-          var deltaTxt = signed == null ? '—' : ((signed >= 0 ? '+' : '') + signed.toFixed(1) + ' t Δ');
-          metaEl.textContent = 'in ' + xin.toFixed(1) + ' t · livello ' + deltaTxt;
-          if (xin > 0 || Math.abs(signed || 0) > 0) {
-            badge.className = 'xfer-badge on';
-            badge.textContent = 'Bilancio: effettivo = trasf. − Δ livello';
-          } else {
-            badge.className = 'xfer-badge';
-            badge.textContent = '';
-          }
+        if (CHARGE_TANKS[id] && signed != null) {
+          // Card: solo Δ livello locale; il totale sistema sta sotto
+          tonsEl.innerHTML = Math.abs(signed).toFixed(1) + '<span class="unit">t</span>';
+          dirEl.className = 'dir ' + dir;
+          dirEl.textContent = directionLabel(dir);
+          var deltaTxt = (signed >= 0 ? '+' : '') + signed.toFixed(1) + ' t Δ';
+          metaEl.textContent = 'in ~' + xin.toFixed(1) + ' t · ' + deltaTxt;
+          badge.className = 'xfer-badge on';
+          badge.textContent = 'Conteggio nel totale sistema carica';
           chargeDetail.push(
-            id + ' ' + Math.max(0, burned).toFixed(1) +
-            ' t (in ' + xin.toFixed(1) + ', Δ ' + (signed >= 0 ? '+' : '') + signed.toFixed(1) + ')'
+            id + ' Δ ' + (signed >= 0 ? '+' : '') + signed.toFixed(1) + ' t'
           );
         } else {
           if (tonsEl) tonsEl.innerHTML = (tons == null ? '—' : tons.toFixed(1)) + '<span class="unit">t</span>';
@@ -758,11 +771,9 @@
 
       var tag;
       var showTons;
-      if (CHARGE_TANKS[id] && burned != null) {
-        showTons = Math.max(0, burned).toFixed(1) + ' t';
-        tag = burned > 0
-          ? '<span class="rd scarico">effettivo</span>'
-          : (burned < 0 ? '<span class="rd carico">↑ netto</span>' : '<span class="rd neutro">—</span>');
+      if (CHARGE_TANKS[id] && signed != null) {
+        showTons = ((signed >= 0 ? '+' : '') + signed.toFixed(1)) + ' t';
+        tag = '<span class="rd ' + dir + '">' + directionLabel(dir) + '</span>';
       } else if (isXfer) {
         showTons = tons.toFixed(1) + ' t';
         tag = '<span class="rd xfer">→ ' + xferLabel(e.transferTo) + '</span>';
@@ -785,16 +796,22 @@
     var accumEl = document.getElementById('accum-tons');
     var extraEl = document.getElementById('total-extra');
 
-    if (!counted) {
+    if (!counted && netSys == null) {
       box.hidden = true;
       return;
     }
 
     box.hidden = false;
-    bruciatoTot = Math.round(bruciatoTot * 10) / 10;
-    accumuloTot = Math.round(accumuloTot * 10) / 10;
 
-    totalEl.textContent = bruciatoTot.toFixed(1) + ' t';
+    // Un solo netto di sistema: O scarico O accumulo, mai entrambi finti dallo split
+    var scaricoTot = 0;
+    var accumuloTot = 0;
+    if (netSys != null) {
+      if (netSys > 0) scaricoTot = netSys;
+      else if (netSys < 0) accumuloTot = Math.abs(netSys);
+    }
+
+    totalEl.textContent = scaricoTot.toFixed(1) + ' t';
     if (accumuloTot > 0) {
       accumBox.hidden = false;
       accumEl.textContent = accumuloTot.toFixed(1) + ' t';
@@ -803,10 +820,11 @@
     }
 
     var bits = [];
+    bits.push('trasf.→carica ' + xinSys.toFixed(1) + ' t');
+    if (deltaSys != null) bits.push('Δ carica ' + (deltaSys >= 0 ? '+' : '') + deltaSys.toFixed(1) + ' t');
     if (chargeDetail.length) bits.push(chargeDetail.join(' · '));
-    if (transferTons > 0) bits.push('trasf. interni ' + transferTons.toFixed(1) + ' t');
     if (otherScarico > 0) bits.push('altro scarico ' + otherScarico.toFixed(1) + ' t');
-    bits.push('formula: effettivo = ingresso trasferito − Δ livello carica');
+    bits.push('netto = trasf. − Δ');
     extraEl.hidden = false;
     extraEl.textContent = bits.join(' · ');
   }
@@ -850,14 +868,16 @@
       document.getElementById('xfer-save').hidden = false;
     } else if (CHARGE_TANKS[id]) {
       title.textContent = id + ' · TK di carica';
-      var rec = transferInTo(id);
-      var burned = chargeBurnedTons(id);
       var signed = calcSignedTons(id, (entries[id] || {}).start, (entries[id] || {}).end);
-      var burnedTxt = burned == null ? '—' : (burned.toFixed(1) + ' t');
+      var net = chargeSystemNet();
+      var xin = transferIntoChargeSystem();
+      var dsys = chargeSystemDelta();
       var deltaTxt = signed == null ? '—' : ((signed >= 0 ? '+' : '') + signed.toFixed(1) + ' t');
-      hint.textContent = 'TK di carica (anche in parallelo con l’altro). Scarico effettivo = trasf. in (' +
-        rec.toFixed(1) + ' t) − Δ livello (' + deltaTxt + ') = ' + burnedTxt +
-        '. Se il livello sale per trasferimento interno, il calcolo tiene conto di entrambi.';
+      var netTxt = net == null ? '—' : ((net >= 0 ? '' : 'accumulo ') + Math.abs(net).toFixed(1) + ' t');
+      hint.textContent = 'TK di carica in parallelo con l’altro. Questo TK Δ ' + deltaTxt +
+        '. Totale sistema: trasf. ' + xin.toFixed(1) + ' t − Δ ' +
+        (dsys == null ? '—' : ((dsys >= 0 ? '+' : '') + dsys.toFixed(1))) +
+        ' = ' + netTxt + '. Non si crea più accumulo finto per lo split 50/50.';
       document.getElementById('xfer-save').hidden = true;
     } else {
       title.textContent = id;

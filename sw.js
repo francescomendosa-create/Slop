@@ -1,5 +1,5 @@
 /* Slop service worker — HTML sempre dalla rete se possibile, poi cache */
-const CACHE = 'slop-v15';
+const CACHE = 'slop-v16';
 const ASSETS = [
   './',
   './index.html',
