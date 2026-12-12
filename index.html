@@ -12,9 +12,9 @@
   <!-- black (opaco): evita blur/trasparenza della status bar sopra i contenuti -->
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="Slop" />
-  <link rel="manifest" href="manifest.json?v=slop14" />
-  <link rel="apple-touch-icon" href="slop-touch.png?v=slop14" />
-  <link rel="icon" type="image/png" href="favicon.png?v=slop14" />
+  <link rel="manifest" href="manifest.json?v=slop15" />
+  <link rel="apple-touch-icon" href="slop-touch.png?v=slop15" />
+  <link rel="icon" type="image/png" href="favicon.png?v=slop15" />
   <style>
     :root {
       --bg: #0b1220;
@@ -289,43 +289,58 @@
     .totals {
       display: flex;
       flex-direction: column;
-      align-items: center;
-      gap: 2px;
+      gap: 4px;
       padding: 10px 8px 12px;
       border-top: 1px solid var(--line);
       background: rgba(14, 116, 144, 0.18);
       text-align: center;
     }
+    .totals-row {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+    }
+    .totals-block {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 6px 4px;
+      border-radius: 8px;
+    }
+    .totals-block.accum {
+      background: rgba(6, 78, 59, 0.42);
+      border: 1px solid #065f46;
+    }
+    .totals-block.scarico-b {
+      background: rgba(136, 19, 55, 0.35);
+      border: 1px solid #9f1239;
+    }
     .totals-kind {
-      font-size: 0.78rem;
+      font-size: 0.68rem;
       font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
       line-height: 1.2;
       color: var(--muted);
     }
-    .totals-main strong,
-    #total-tons {
+    .totals-block.accum .totals-kind,
+    #accum-tons { color: #a7f3d0; }
+    .totals-block.scarico-b .totals-kind,
+    #total-tons { color: #fecdd3; }
+    #total-tons,
+    #accum-tons {
       display: block;
-      font-size: 2.35rem;
+      font-size: 1.85rem;
       font-weight: 900;
-      color: var(--text);
       font-variant-numeric: tabular-nums;
       line-height: 1;
       letter-spacing: -0.02em;
     }
-    .totals.scarico {
-      background: rgba(136, 19, 55, 0.4);
-      border-top-color: #9f1239;
-    }
-    .totals.scarico .totals-kind,
-    .totals.scarico #total-tons { color: #fecdd3; }
-    .totals.carico {
-      background: rgba(6, 78, 59, 0.48);
-      border-top-color: #065f46;
-    }
-    .totals.carico .totals-kind,
-    .totals.carico #total-tons { color: #a7f3d0; }
     .totals-extra {
       margin-top: 2px;
       font-size: 0.68rem;
@@ -419,8 +434,16 @@
     <div class="riscontro-title">Riscontro tonnellate</div>
     <ul class="riscontro-list" id="riscontro-list"></ul>
     <div class="totals" id="totals">
-      <span class="totals-kind" id="total-kind">—</span>
-      <strong id="total-tons">—</strong>
+      <div class="totals-row">
+        <div class="totals-block accum" id="totals-accum" hidden>
+          <span class="totals-kind">ACCUMULO</span>
+          <strong id="accum-tons">—</strong>
+        </div>
+        <div class="totals-block scarico-b" id="totals-scarico">
+          <span class="totals-kind" id="total-kind">SCARICO EFFETTIVO</span>
+          <strong id="total-tons">—</strong>
+        </div>
+      </div>
       <div class="totals-extra" id="total-extra" hidden></div>
     </div>
   </section>
@@ -450,6 +473,7 @@
 
   var STATE_KEY = 'slop_entries_v2';
   var COEFF_KEY = 'slop_coeffs_v1';
+  var SHIFT_KEY = 'slop_shift_v1';
 
   /** Stessi valori di TANK_DATABASE in ServiceHub (copia locale, app indipendente) */
   var FALLBACK_COEFFS = {
@@ -464,6 +488,8 @@
   var entries = {};
   var xferEditing = null;
   var xferPick = null;
+  var shiftStart = '';
+  var shiftEnd = '';
 
   function parseNum(v) {
     if (v == null || v === '') return null;
@@ -543,8 +569,31 @@
     try { localStorage.setItem(COEFF_KEY, JSON.stringify(coeffs)); } catch (e) {}
   }
 
-  function emptyEntry() {
-    return { start: '', startTime: '', end: '', endTime: '', transferTo: '' };
+  function emptyEntry(id) {
+    return {
+      start: '',
+      startTime: '',
+      end: '',
+      endTime: '',
+      transferTo: FEED_TANKS[id] ? 'PARALLELO' : ''
+    };
+  }
+
+  function loadShift() {
+    try {
+      var s = JSON.parse(localStorage.getItem(SHIFT_KEY) || '{}');
+      shiftStart = s.start || '';
+      shiftEnd = s.end || '';
+    } catch (e) {
+      shiftStart = '';
+      shiftEnd = '';
+    }
+  }
+
+  function saveShift() {
+    try {
+      localStorage.setItem(SHIFT_KEY, JSON.stringify({ start: shiftStart, end: shiftEnd }));
+    } catch (e) {}
   }
 
   function loadEntries() {
@@ -558,10 +607,25 @@
     } catch (e) {
       entries = {};
     }
+    var applyDefaultXfer = false;
+    try { applyDefaultXfer = !localStorage.getItem('slop_xfer_default_v1'); } catch (e0) {}
+
     SLOP_TANKS.forEach(function (id) {
-      if (!entries[id]) entries[id] = emptyEntry();
-      if (entries[id].transferTo == null) entries[id].transferTo = '';
+      if (!entries[id]) {
+        entries[id] = emptyEntry(id);
+        return;
+      }
+      if (entries[id].transferTo == null || entries[id].transferTo === undefined) {
+        entries[id].transferTo = FEED_TANKS[id] ? 'PARALLELO' : '';
+      } else if (applyDefaultXfer && FEED_TANKS[id] && !entries[id].transferTo) {
+        // una tantum: predisposizione parallelo sui feed senza destinazione
+        entries[id].transferTo = 'PARALLELO';
+      }
     });
+    if (applyDefaultXfer) {
+      try { localStorage.setItem('slop_xfer_default_v1', '1'); } catch (e1) {}
+      saveEntries();
+    }
   }
 
   function saveEntries() {
@@ -598,6 +662,7 @@
 
   function updateResults() {
     var bruciatoTot = 0;
+    var accumuloTot = 0;
     var transferTons = 0;
     var otherScarico = 0;
     var counted = 0;
@@ -619,9 +684,10 @@
         if (isXfer) transferTons += tons;
         else if (!CHARGE_TANKS[id] && dir === 'scarico') otherScarico += tons;
       }
-      if (burned != null && burned > 0) {
-        bruciatoTot += burned;
+      if (burned != null) {
         counted++;
+        if (burned > 0) bruciatoTot += burned;
+        else if (burned < 0) accumuloTot += Math.abs(burned);
       }
 
       var card = document.querySelector('.tank[data-tank="' + id + '"]');
@@ -714,9 +780,9 @@
     });
 
     var box = document.getElementById('riscontro');
-    var totalsEl = document.getElementById('totals');
-    var kindEl = document.getElementById('total-kind');
     var totalEl = document.getElementById('total-tons');
+    var accumBox = document.getElementById('totals-accum');
+    var accumEl = document.getElementById('accum-tons');
     var extraEl = document.getElementById('total-extra');
 
     if (!counted) {
@@ -725,12 +791,16 @@
     }
 
     box.hidden = false;
-    totalsEl.classList.remove('scarico', 'carico');
     bruciatoTot = Math.round(bruciatoTot * 10) / 10;
+    accumuloTot = Math.round(accumuloTot * 10) / 10;
 
-    totalsEl.classList.add('scarico');
-    kindEl.textContent = 'SCARICO EFFETTIVO';
     totalEl.textContent = bruciatoTot.toFixed(1) + ' t';
+    if (accumuloTot > 0) {
+      accumBox.hidden = false;
+      accumEl.textContent = accumuloTot.toFixed(1) + ' t';
+    } else {
+      accumBox.hidden = true;
+    }
 
     var bits = [];
     if (chargeDetail.length) bits.push(chargeDetail.join(' · '));
@@ -799,11 +869,18 @@
   }
 
   function resetTank(id) {
-    entries[id] = emptyEntry();
+    entries[id] = emptyEntry(id);
+    if (shiftStart) entries[id].startTime = shiftStart;
+    if (shiftEnd) entries[id].endTime = shiftEnd;
     saveEntries();
     var card = document.querySelector('.tank[data-tank="' + id + '"]');
     if (card) {
-      card.querySelectorAll('input').forEach(function (inp) { inp.value = ''; });
+      card.querySelectorAll('input').forEach(function (inp) {
+        var f = inp.getAttribute('data-f');
+        if (f === 'startTime') inp.value = shiftStart || '';
+        else if (f === 'endTime') inp.value = shiftEnd || '';
+        else inp.value = '';
+      });
     }
     updateResults();
     setStatus('Azzerato ' + id, 'ok');
@@ -824,19 +901,39 @@
     card.querySelectorAll('input').forEach(function (inp) {
       inp.addEventListener('input', function () {
         var field = inp.getAttribute('data-f');
-        if (!entries[id]) entries[id] = emptyEntry();
+        if (!entries[id]) entries[id] = emptyEntry(id);
         entries[id][field] = inp.value;
+        if (field === 'startTime' && inp.value) {
+          shiftStart = inp.value;
+          saveShift();
+        }
+        if (field === 'endTime' && inp.value) {
+          shiftEnd = inp.value;
+          saveShift();
+        }
         saveEntries();
         updateResults();
       });
       inp.addEventListener('focus', function () {
-        if (inp.type === 'time' && !inp.value) {
-          inp.value = nowTimeValue();
-          if (!entries[id]) entries[id] = emptyEntry();
-          entries[id][inp.getAttribute('data-f')] = inp.value;
-          saveEntries();
-          updateResults();
+        if (inp.type !== 'time' || inp.value) return;
+        var field = inp.getAttribute('data-f');
+        var fill = '';
+        if (field === 'startTime') fill = shiftStart || '';
+        else if (field === 'endTime') fill = shiftEnd || nowTimeValue();
+        if (!fill) return;
+        inp.value = fill;
+        if (!entries[id]) entries[id] = emptyEntry(id);
+        entries[id][field] = fill;
+        if (field === 'startTime') {
+          shiftStart = fill;
+          saveShift();
         }
+        if (field === 'endTime') {
+          shiftEnd = fill;
+          saveShift();
+        }
+        saveEntries();
+        updateResults();
       });
     });
   }
@@ -846,7 +943,7 @@
     root.innerHTML = '';
 
     SLOP_TANKS.forEach(function (id) {
-      var e = entries[id] || emptyEntry();
+      var e = entries[id] || emptyEntry(id);
       var card = document.createElement('article');
       card.className = 'tank';
       card.dataset.tank = id;
@@ -889,7 +986,7 @@
       closeXferModal();
       return;
     }
-    if (!entries[xferEditing]) entries[xferEditing] = emptyEntry();
+    if (!entries[xferEditing]) entries[xferEditing] = emptyEntry(xferEditing);
     entries[xferEditing].transferTo = xferPick || '';
     saveEntries();
     setStatus(
@@ -905,14 +1002,17 @@
   document.getElementById('btn-reset-coeff').addEventListener('click', resetCoeffs);
   document.getElementById('btn-reset').addEventListener('click', function () {
     SLOP_TANKS.forEach(function (id) {
-      entries[id] = emptyEntry();
+      entries[id] = emptyEntry(id);
+      if (shiftStart) entries[id].startTime = shiftStart;
+      if (shiftEnd) entries[id].endTime = shiftEnd;
     });
     saveEntries();
-    setStatus('Valori azzerati. Coefficienti invariati.', 'ok');
+    setStatus('Valori azzerati. Orari turno e trasferimenti parallelo ripristinati.', 'ok');
     render();
   });
 
   loadCoeffsFromStorage();
+  loadShift();
   loadEntries();
   render();
 
