@@ -12,9 +12,9 @@
   <!-- black (opaco): evita blur/trasparenza della status bar sopra i contenuti -->
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="Slop" />
-  <link rel="manifest" href="manifest.json?v=slop12" />
-  <link rel="apple-touch-icon" href="slop-touch.png?v=slop12" />
-  <link rel="icon" type="image/png" href="favicon.png?v=slop12" />
+  <link rel="manifest" href="manifest.json?v=slop13" />
+  <link rel="apple-touch-icon" href="slop-touch.png?v=slop13" />
+  <link rel="icon" type="image/png" href="favicon.png?v=slop13" />
   <style>
     :root {
       --bg: #0b1220;
@@ -480,6 +480,16 @@
     return Math.round((Math.abs(b - a) / 1000 * c) * 10) / 10;
   }
 
+  /** Δ livello in t: positivo = carico (sale), negativo = scarico (scende) */
+  function calcSignedTons(tankId, startMm, endMm) {
+    var c = coeffs[tankId];
+    if (!c || !Number.isFinite(c)) return null;
+    var a = parseNum(startMm);
+    var b = parseNum(endMm);
+    if (a == null || b == null) return null;
+    return Math.round(((b - a) / 1000 * c) * 10) / 10;
+  }
+
   function direction(startMm, endMm) {
     var a = parseNum(startMm);
     var b = parseNum(endMm);
@@ -491,6 +501,19 @@
     if (dir === 'carico') return '↑ Carico';
     if (dir === 'scarico') return '↓ Scarico';
     return '—';
+  }
+
+  /**
+   * Bilancio TK di carica (trasferimento + brucio in contemporanea):
+   * bruciato = trasferimenti_in − Δlivello_osservato
+   * (Δ > 0 se il livello sale nonostante il brucio)
+   */
+  function chargeBurnedTons(chargeId) {
+    var e = entries[chargeId] || {};
+    var signed = calcSignedTons(chargeId, e.start, e.end);
+    if (signed == null) return null;
+    var xin = transferInTo(chargeId);
+    return Math.round((xin - signed) * 10) / 10;
   }
 
   function nowTimeValue() {
@@ -567,30 +590,31 @@
   }
 
   function updateResults() {
-    var scaricoCarica = 0;
-    var caricoCarica = 0;
+    var bruciatoTot = 0;
     var transferTons = 0;
     var otherScarico = 0;
     var counted = 0;
+    var chargeDetail = [];
     var list = document.getElementById('riscontro-list');
     list.innerHTML = '';
 
     SLOP_TANKS.forEach(function (id) {
       var e = entries[id] || {};
       var tons = calcDeltaTons(id, e.start, e.end);
+      var signed = calcSignedTons(id, e.start, e.end);
       var dir = direction(e.start, e.end);
       var isXfer = !!(FEED_TANKS[id] && e.transferTo && dir === 'scarico' && tons != null);
+      var burned = CHARGE_TANKS[id] ? chargeBurnedTons(id) : null;
+      var xin = CHARGE_TANKS[id] ? transferInTo(id) : 0;
 
       if (tons != null) {
         counted++;
-        if (isXfer) {
-          transferTons += tons;
-        } else if (CHARGE_TANKS[id]) {
-          if (dir === 'scarico') scaricoCarica += tons;
-          else if (dir === 'carico') caricoCarica += tons;
-        } else if (dir === 'scarico') {
-          otherScarico += tons;
-        }
+        if (isXfer) transferTons += tons;
+        else if (!CHARGE_TANKS[id] && dir === 'scarico') otherScarico += tons;
+      }
+      if (burned != null && burned > 0) {
+        bruciatoTot += burned;
+        counted++;
       }
 
       var card = document.querySelector('.tank[data-tank="' + id + '"]');
@@ -601,49 +625,81 @@
         var coeffEl = card.querySelector('.coeff strong');
         var badge = card.querySelector('.xfer-badge');
         if (coeffEl) coeffEl.textContent = Number(coeffs[id]).toFixed(2);
-        if (tonsEl) tonsEl.innerHTML = (tons == null ? '—' : tons.toFixed(1)) + '<span class="unit">t</span>';
-        if (dirEl) {
-          if (isXfer) {
-            dirEl.className = 'dir xfer';
-            dirEl.textContent = '→ ' + e.transferTo;
+
+        if (CHARGE_TANKS[id] && burned != null) {
+          // In card: bruciato effettivo (bilancio), non solo Δ livello
+          tonsEl.innerHTML = Math.max(0, burned).toFixed(1) + '<span class="unit">t</span>';
+          if (burned > 0) {
+            dirEl.className = 'dir scarico';
+            dirEl.textContent = '🔥 Bruciato';
+          } else if (burned < 0) {
+            dirEl.className = 'dir carico';
+            dirEl.textContent = '↑ Netto +';
+            tonsEl.innerHTML = Math.abs(burned).toFixed(1) + '<span class="unit">t</span>';
           } else {
-            dirEl.className = 'dir ' + dir;
-            dirEl.textContent = directionLabel(dir);
+            dirEl.className = 'dir neutro';
+            dirEl.textContent = 'Pareggio';
           }
-        }
-        if (metaEl) {
-          metaEl.textContent = (e.startTime || e.endTime)
-            ? ((e.startTime || '—') + ' → ' + (e.endTime || '—'))
-            : 'Inserisci livelli e orari';
-        }
-        if (badge) {
-          if (FEED_TANKS[id] && e.transferTo) {
+          var deltaTxt = signed == null ? '—' : ((signed >= 0 ? '+' : '') + signed.toFixed(1) + ' t Δ');
+          metaEl.textContent = 'in ' + xin.toFixed(1) + ' t · livello ' + deltaTxt;
+          if (xin > 0 || Math.abs(signed || 0) > 0) {
             badge.className = 'xfer-badge on';
-            badge.textContent = 'Trasferito a ' + e.transferTo;
-          } else if (CHARGE_TANKS[id]) {
-            var received = transferInTo(id);
-            if (received > 0) {
+            badge.textContent = 'Bilancio: bruciato = trasf. − Δ livello';
+          } else {
+            badge.className = 'xfer-badge';
+            badge.textContent = '';
+          }
+          chargeDetail.push(
+            id + ' bruc. ' + Math.max(0, burned).toFixed(1) +
+            ' (in ' + xin.toFixed(1) + ', Δ ' + (signed >= 0 ? '+' : '') + signed.toFixed(1) + ')'
+          );
+        } else {
+          if (tonsEl) tonsEl.innerHTML = (tons == null ? '—' : tons.toFixed(1)) + '<span class="unit">t</span>';
+          if (dirEl) {
+            if (isXfer) {
+              dirEl.className = 'dir xfer';
+              dirEl.textContent = '→ ' + e.transferTo;
+            } else {
+              dirEl.className = 'dir ' + dir;
+              dirEl.textContent = directionLabel(dir);
+            }
+          }
+          if (metaEl) {
+            metaEl.textContent = (e.startTime || e.endTime)
+              ? ((e.startTime || '—') + ' → ' + (e.endTime || '—'))
+              : 'Inserisci livelli e orari';
+          }
+          if (badge) {
+            if (FEED_TANKS[id] && e.transferTo) {
               badge.className = 'xfer-badge on';
-              badge.textContent = 'Ricevuto interno ' + received.toFixed(1) + ' t';
+              badge.textContent = 'Trasferito a ' + e.transferTo;
             } else {
               badge.className = 'xfer-badge';
               badge.textContent = '';
             }
-          } else {
-            badge.className = 'xfer-badge';
-            badge.textContent = '';
           }
         }
       }
 
       var tag;
-      if (isXfer) tag = '<span class="rd xfer">→ ' + e.transferTo + '</span>';
-      else tag = '<span class="rd ' + dir + '">' + directionLabel(dir) + '</span>';
+      var showTons;
+      if (CHARGE_TANKS[id] && burned != null) {
+        showTons = Math.max(0, burned).toFixed(1) + ' t';
+        tag = burned > 0
+          ? '<span class="rd scarico">🔥 bruc.</span>'
+          : (burned < 0 ? '<span class="rd carico">↑ netto</span>' : '<span class="rd neutro">—</span>');
+      } else if (isXfer) {
+        showTons = tons.toFixed(1) + ' t';
+        tag = '<span class="rd xfer">→ ' + e.transferTo + '</span>';
+      } else {
+        showTons = tons == null ? '—' : tons.toFixed(1) + ' t';
+        tag = '<span class="rd ' + dir + '">' + directionLabel(dir) + '</span>';
+      }
 
       var li = document.createElement('li');
       li.innerHTML =
         '<span class="rk">' + id + (CHARGE_TANKS[id] ? ' ★' : '') + '</span>' +
-        '<span class="rt' + (tons == null ? ' empty' : '') + '">' + (tons == null ? '—' : tons.toFixed(1) + ' t') + '</span>' +
+        '<span class="rt' + (showTons === '—' ? ' empty' : '') + '">' + showTons + '</span>' +
         tag;
       list.appendChild(li);
     });
@@ -661,20 +717,17 @@
 
     box.hidden = false;
     totalsEl.classList.remove('scarico', 'carico');
-    extraEl.hidden = true;
-    extraEl.textContent = '';
+    bruciatoTot = Math.round(bruciatoTot * 10) / 10;
 
-    // Grande = scarico effettivo dei TK di carica (bruciano slop)
-    var effettivo = scaricoCarica;
     totalsEl.classList.add('scarico');
-    kindEl.textContent = 'SCARICO EFFETTIVO CARICA';
-    totalEl.textContent = effettivo.toFixed(1) + ' t';
+    kindEl.textContent = 'SCARICO EFFETTIVO (BRUCIATO)';
+    totalEl.textContent = bruciatoTot.toFixed(1) + ' t';
 
     var bits = [];
-    bits.push('TK10000/10604 scarico ' + scaricoCarica.toFixed(1) + ' t');
-    if (caricoCarica > 0) bits.push('carico carica ' + caricoCarica.toFixed(1) + ' t');
+    if (chargeDetail.length) bits.push(chargeDetail.join(' · '));
     if (transferTons > 0) bits.push('trasf. interni ' + transferTons.toFixed(1) + ' t');
     if (otherScarico > 0) bits.push('altro scarico ' + otherScarico.toFixed(1) + ' t');
+    bits.push('formula: bruciato = ingresso trasferito − Δ livello carica');
     extraEl.hidden = false;
     extraEl.textContent = bits.join(' · ');
   }
@@ -718,8 +771,13 @@
     } else if (CHARGE_TANKS[id]) {
       title.textContent = id + ' · TK di carica';
       var rec = transferInTo(id);
-      hint.textContent = 'Serbatoio di carica: brucia slop in impianto. Ricevuto da trasferimenti interni: ' +
-        rec.toFixed(1) + ' t. Lo scarico di questo TK conta nello SCARICO EFFETTIVO.';
+      var burned = chargeBurnedTons(id);
+      var signed = calcSignedTons(id, (entries[id] || {}).start, (entries[id] || {}).end);
+      var burnedTxt = burned == null ? '—' : (burned.toFixed(1) + ' t');
+      var deltaTxt = signed == null ? '—' : ((signed >= 0 ? '+' : '') + signed.toFixed(1) + ' t');
+      hint.textContent = 'Anche con trasferimento e brucio insieme: bruciato = trasf. in (' +
+        rec.toFixed(1) + ' t) − Δ livello (' + deltaTxt + ') = ' + burnedTxt +
+        '. Se il livello sale per il trasferimento, il bruciato resta comunque calcolato.';
       document.getElementById('xfer-save').hidden = true;
     } else {
       title.textContent = id;
