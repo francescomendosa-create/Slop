@@ -12,9 +12,9 @@
   <!-- black (opaco): evita blur/trasparenza della status bar sopra i contenuti -->
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="Slop" />
-  <link rel="manifest" href="manifest.json?v=slop16" />
-  <link rel="apple-touch-icon" href="slop-touch.png?v=slop16" />
-  <link rel="icon" type="image/png" href="favicon.png?v=slop16" />
+  <link rel="manifest" href="manifest.json?v=slop17" />
+  <link rel="apple-touch-icon" href="slop-touch.png?v=slop17" />
+  <link rel="icon" type="image/png" href="favicon.png?v=slop17" />
   <style>
     :root {
       --bg: #0b1220;
@@ -167,22 +167,24 @@
     .coeff strong { color: var(--accent); font-weight: 700; }
     .row {
       display: grid;
-      grid-template-columns: 28px 1fr 72px;
-      gap: 4px;
+      grid-template-columns: 58px 92px 74px;
+      gap: 5px;
       align-items: center;
       margin-bottom: 4px;
+      justify-content: start;
     }
     .field-label {
-      font-size: 0.65rem;
+      font-size: 0.68rem;
       color: var(--muted);
       font-weight: 650;
-      text-transform: uppercase;
+      line-height: 1.1;
     }
     label { display: none; }
     input[type="number"],
     input[type="time"],
     input[type="text"] {
       width: 100%;
+      max-width: 100%;
       border: 1px solid var(--line);
       background: #0a1422;
       color: var(--text);
@@ -192,7 +194,14 @@
       font-variant-numeric: tabular-nums;
       min-height: 34px;
     }
-    input[type="time"] { padding-left: 4px; padding-right: 2px; }
+    input[type="number"] {
+      max-width: 92px;
+    }
+    input[type="time"] {
+      padding-left: 4px;
+      padding-right: 2px;
+      max-width: 74px;
+    }
     input:focus {
       outline: none;
       border-color: var(--accent-dim);
@@ -977,12 +986,12 @@
         '</div>' +
         '<div class="xfer-badge"></div>' +
         '<div class="row">' +
-          '<div class="field-label">Ini</div>' +
+          '<div class="field-label">Iniziale</div>' +
           '<div><label>mm</label><input type="number" inputmode="decimal" step="any" data-f="start" value="' + (e.start ?? '') + '" placeholder="mm"></div>' +
           '<div><label>ora</label><input type="time" data-f="startTime" value="' + (e.startTime || '') + '"></div>' +
         '</div>' +
         '<div class="row">' +
-          '<div class="field-label">Fin</div>' +
+          '<div class="field-label">Finale</div>' +
           '<div><label>mm</label><input type="number" inputmode="decimal" step="any" data-f="end" value="' + (e.end ?? '') + '" placeholder="mm"></div>' +
           '<div><label>ora</label><input type="time" data-f="endTime" value="' + (e.endTime || '') + '"></div>' +
         '</div>' +
