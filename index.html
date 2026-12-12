@@ -12,9 +12,9 @@
   <!-- black (opaco): evita blur/trasparenza della status bar sopra i contenuti -->
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="Slop" />
-  <link rel="manifest" href="manifest.json?v=slop11" />
-  <link rel="apple-touch-icon" href="slop-touch.png?v=slop11" />
-  <link rel="icon" type="image/png" href="favicon.png?v=slop11" />
+  <link rel="manifest" href="manifest.json?v=slop12" />
+  <link rel="apple-touch-icon" href="slop-touch.png?v=slop12" />
+  <link rel="icon" type="image/png" href="favicon.png?v=slop12" />
   <style>
     :root {
       --bg: #0b1220;
@@ -137,7 +137,12 @@
       font-size: 0.82rem;
       font-weight: 750;
       letter-spacing: 0.02em;
+      cursor: pointer;
+      text-decoration: underline;
+      text-decoration-color: rgba(34, 211, 238, 0.35);
+      text-underline-offset: 2px;
     }
+    .tank-id.charge { color: #fde68a; }
     .tank-head-left {
       display: flex;
       align-items: center;
@@ -222,6 +227,7 @@
     .dir.carico { color: #a7f3d0; background: rgba(6, 78, 59, 0.55); border-color: #065f46; }
     .dir.scarico { color: #fecdd3; background: rgba(136, 19, 55, 0.45); border-color: #9f1239; }
     .dir.neutro { color: var(--muted); background: rgba(15, 23, 42, 0.5); border-color: var(--line); }
+    .dir.xfer { color: #a5f3fc; background: rgba(14, 116, 144, 0.35); border-color: #0e7490; }
     .meta {
       display: none;
     }
@@ -326,6 +332,70 @@
       color: var(--muted);
       font-variant-numeric: tabular-nums;
     }
+    .xfer-badge {
+      display: none;
+      margin-top: 4px;
+      font-size: 0.62rem;
+      font-weight: 700;
+      color: #67e8f9;
+      letter-spacing: 0.02em;
+    }
+    .xfer-badge.on { display: block; }
+    .modal-back {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.62);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+      padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    }
+    .modal-back[hidden] { display: none; }
+    .modal {
+      width: min(420px, 100%);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .modal h2 {
+      margin: 0 0 4px;
+      font-size: 1rem;
+    }
+    .modal p {
+      margin: 0 0 10px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .modal-opts {
+      display: grid;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .modal-opts button {
+      padding: 10px 12px;
+      font-size: 0.85rem;
+      text-align: left;
+    }
+    .modal-opts button.sel {
+      border-color: var(--accent-dim);
+      background: rgba(14, 116, 144, 0.35);
+      color: #ecfeff;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+    .riscontro-list .rd.xfer {
+      color: #a5f3fc;
+      background: rgba(14, 116, 144, 0.35);
+      border-color: #0e7490;
+      min-width: 5.5em;
+    }
   </style>
 </head>
 <body>
@@ -341,7 +411,7 @@
     </div>
   </header>
 
-  <p class="status" id="status">mm → tonnellate · coeff. ServiceHub</p>
+  <p class="status" id="status">Tocca la sigla → trasferimento a TK di carica</p>
 
   <div class="grid" id="tanks"></div>
 
@@ -355,12 +425,30 @@
     </div>
   </section>
 
+  <div class="modal-back" id="xfer-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true">
+      <h2 id="xfer-title">Trasferimento</h2>
+      <p id="xfer-hint"></p>
+      <div class="modal-opts" id="xfer-opts"></div>
+      <div class="modal-actions">
+        <button type="button" id="xfer-cancel">Chiudi</button>
+        <button type="button" class="primary" id="xfer-save">Salva</button>
+      </div>
+    </div>
+  </div>
+
   <script>
 (function () {
   'use strict';
 
   var SLOP_TANKS = ['TK10000', 'TK10604', 'TK10605', 'TK10606A', 'TK10606B'];
-  var STATE_KEY = 'slop_entries_v1';
+  /** TK di carica: bruciano slop in impianto */
+  var CHARGE_TANKS = { TK10000: true, TK10604: true };
+  /** Possono trasferire verso i TK di carica */
+  var FEED_TANKS = { TK10605: true, TK10606A: true, TK10606B: true };
+  var CHARGE_LIST = ['TK10000', 'TK10604'];
+
+  var STATE_KEY = 'slop_entries_v2';
   var COEFF_KEY = 'slop_coeffs_v1';
 
   /** Stessi valori di TANK_DATABASE in ServiceHub (copia locale, app indipendente) */
@@ -374,6 +462,8 @@
 
   var coeffs = Object.assign({}, FALLBACK_COEFFS);
   var entries = {};
+  var xferEditing = null;
+  var xferPick = null;
 
   function parseNum(v) {
     if (v == null || v === '') return null;
@@ -425,17 +515,24 @@
     try { localStorage.setItem(COEFF_KEY, JSON.stringify(coeffs)); } catch (e) {}
   }
 
+  function emptyEntry() {
+    return { start: '', startTime: '', end: '', endTime: '', transferTo: '' };
+  }
+
   function loadEntries() {
     try {
       var raw = localStorage.getItem(STATE_KEY);
+      if (!raw) {
+        // migrazione da v1
+        raw = localStorage.getItem('slop_entries_v1');
+      }
       entries = raw ? JSON.parse(raw) : {};
     } catch (e) {
       entries = {};
     }
     SLOP_TANKS.forEach(function (id) {
-      if (!entries[id]) {
-        entries[id] = { start: '', startTime: '', end: '', endTime: '' };
-      }
+      if (!entries[id]) entries[id] = emptyEntry();
+      if (entries[id].transferTo == null) entries[id].transferTo = '';
     });
   }
 
@@ -456,9 +553,24 @@
     render();
   }
 
+  function transferInTo(chargeId) {
+    var sum = 0;
+    SLOP_TANKS.forEach(function (id) {
+      if (!FEED_TANKS[id]) return;
+      var e = entries[id] || {};
+      if (e.transferTo !== chargeId) return;
+      var tons = calcDeltaTons(id, e.start, e.end);
+      var dir = direction(e.start, e.end);
+      if (tons != null && dir === 'scarico') sum += tons;
+    });
+    return Math.round(sum * 10) / 10;
+  }
+
   function updateResults() {
-    var totalScarico = 0;
-    var totalCarico = 0;
+    var scaricoCarica = 0;
+    var caricoCarica = 0;
+    var transferTons = 0;
+    var otherScarico = 0;
     var counted = 0;
     var list = document.getElementById('riscontro-list');
     list.innerHTML = '';
@@ -467,10 +579,18 @@
       var e = entries[id] || {};
       var tons = calcDeltaTons(id, e.start, e.end);
       var dir = direction(e.start, e.end);
+      var isXfer = !!(FEED_TANKS[id] && e.transferTo && dir === 'scarico' && tons != null);
+
       if (tons != null) {
         counted++;
-        if (dir === 'scarico') totalScarico += tons;
-        else if (dir === 'carico') totalCarico += tons;
+        if (isXfer) {
+          transferTons += tons;
+        } else if (CHARGE_TANKS[id]) {
+          if (dir === 'scarico') scaricoCarica += tons;
+          else if (dir === 'carico') caricoCarica += tons;
+        } else if (dir === 'scarico') {
+          otherScarico += tons;
+        }
       }
 
       var card = document.querySelector('.tank[data-tank="' + id + '"]');
@@ -479,24 +599,52 @@
         var dirEl = card.querySelector('.dir');
         var metaEl = card.querySelector('.meta');
         var coeffEl = card.querySelector('.coeff strong');
+        var badge = card.querySelector('.xfer-badge');
         if (coeffEl) coeffEl.textContent = Number(coeffs[id]).toFixed(2);
         if (tonsEl) tonsEl.innerHTML = (tons == null ? '—' : tons.toFixed(1)) + '<span class="unit">t</span>';
         if (dirEl) {
-          dirEl.className = 'dir ' + dir;
-          dirEl.textContent = directionLabel(dir);
+          if (isXfer) {
+            dirEl.className = 'dir xfer';
+            dirEl.textContent = '→ ' + e.transferTo;
+          } else {
+            dirEl.className = 'dir ' + dir;
+            dirEl.textContent = directionLabel(dir);
+          }
         }
         if (metaEl) {
           metaEl.textContent = (e.startTime || e.endTime)
             ? ((e.startTime || '—') + ' → ' + (e.endTime || '—'))
             : 'Inserisci livelli e orari';
         }
+        if (badge) {
+          if (FEED_TANKS[id] && e.transferTo) {
+            badge.className = 'xfer-badge on';
+            badge.textContent = 'Trasferito a ' + e.transferTo;
+          } else if (CHARGE_TANKS[id]) {
+            var received = transferInTo(id);
+            if (received > 0) {
+              badge.className = 'xfer-badge on';
+              badge.textContent = 'Ricevuto interno ' + received.toFixed(1) + ' t';
+            } else {
+              badge.className = 'xfer-badge';
+              badge.textContent = '';
+            }
+          } else {
+            badge.className = 'xfer-badge';
+            badge.textContent = '';
+          }
+        }
       }
+
+      var tag;
+      if (isXfer) tag = '<span class="rd xfer">→ ' + e.transferTo + '</span>';
+      else tag = '<span class="rd ' + dir + '">' + directionLabel(dir) + '</span>';
 
       var li = document.createElement('li');
       li.innerHTML =
-        '<span class="rk">' + id + '</span>' +
+        '<span class="rk">' + id + (CHARGE_TANKS[id] ? ' ★' : '') + '</span>' +
         '<span class="rt' + (tons == null ? ' empty' : '') + '">' + (tons == null ? '—' : tons.toFixed(1) + ' t') + '</span>' +
-        '<span class="rd ' + dir + '">' + directionLabel(dir) + '</span>';
+        tag;
       list.appendChild(li);
     });
 
@@ -516,35 +664,74 @@
     extraEl.hidden = true;
     extraEl.textContent = '';
 
-    // Numero grosso = NETTO (scarico − carico) = quanto hai scaricato alla fine
-    var netto = totalScarico - totalCarico;
-    if (netto > 0) {
-      totalsEl.classList.add('scarico');
-      kindEl.textContent = 'NETTO SCARICATO';
-      totalEl.textContent = netto.toFixed(1) + ' t';
-      if (totalCarico > 0 || totalScarico !== netto) {
-        extraEl.hidden = false;
-        extraEl.textContent = 'scarico ' + totalScarico.toFixed(1) + ' t − carico ' + totalCarico.toFixed(1) + ' t';
-      }
-    } else if (netto < 0) {
-      totalsEl.classList.add('carico');
-      kindEl.textContent = 'NETTO CARICATO';
-      totalEl.textContent = Math.abs(netto).toFixed(1) + ' t';
-      extraEl.hidden = false;
-      extraEl.textContent = 'carico ' + totalCarico.toFixed(1) + ' t − scarico ' + totalScarico.toFixed(1) + ' t';
-    } else if (totalScarico > 0 || totalCarico > 0) {
-      kindEl.textContent = 'NETTO SCARICATO';
-      totalEl.textContent = '0.0 t';
-      extraEl.hidden = false;
-      extraEl.textContent = 'scarico ' + totalScarico.toFixed(1) + ' t = carico ' + totalCarico.toFixed(1) + ' t';
+    // Grande = scarico effettivo dei TK di carica (bruciano slop)
+    var effettivo = scaricoCarica;
+    totalsEl.classList.add('scarico');
+    kindEl.textContent = 'SCARICO EFFETTIVO CARICA';
+    totalEl.textContent = effettivo.toFixed(1) + ' t';
+
+    var bits = [];
+    bits.push('TK10000/10604 scarico ' + scaricoCarica.toFixed(1) + ' t');
+    if (caricoCarica > 0) bits.push('carico carica ' + caricoCarica.toFixed(1) + ' t');
+    if (transferTons > 0) bits.push('trasf. interni ' + transferTons.toFixed(1) + ' t');
+    if (otherScarico > 0) bits.push('altro scarico ' + otherScarico.toFixed(1) + ' t');
+    extraEl.hidden = false;
+    extraEl.textContent = bits.join(' · ');
+  }
+
+  function closeXferModal() {
+    document.getElementById('xfer-modal').hidden = true;
+    xferEditing = null;
+    xferPick = null;
+  }
+
+  function openXferModal(id) {
+    xferEditing = id;
+    xferPick = (entries[id] && entries[id].transferTo) || '';
+    var modal = document.getElementById('xfer-modal');
+    var title = document.getElementById('xfer-title');
+    var hint = document.getElementById('xfer-hint');
+    var opts = document.getElementById('xfer-opts');
+    opts.innerHTML = '';
+
+    if (FEED_TANKS[id]) {
+      title.textContent = id + ' → trasferimento';
+      hint.textContent = 'Indica se questo scarico è andato a un TK di carica (che brucia slop). Così lo scarico effettivo di TK10000 / TK10604 resta corretto.';
+      var choices = [
+        { v: '', label: 'Nessun trasferimento (scarico diretto)' },
+        { v: 'TK10000', label: 'Trasferito a TK10000 (carica)' },
+        { v: 'TK10604', label: 'Trasferito a TK10604 (carica)' }
+      ];
+      choices.forEach(function (c) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = c.label;
+        if (xferPick === c.v) b.classList.add('sel');
+        b.addEventListener('click', function () {
+          xferPick = c.v;
+          opts.querySelectorAll('button').forEach(function (x) { x.classList.remove('sel'); });
+          b.classList.add('sel');
+        });
+        opts.appendChild(b);
+      });
+      document.getElementById('xfer-save').hidden = false;
+    } else if (CHARGE_TANKS[id]) {
+      title.textContent = id + ' · TK di carica';
+      var rec = transferInTo(id);
+      hint.textContent = 'Serbatoio di carica: brucia slop in impianto. Ricevuto da trasferimenti interni: ' +
+        rec.toFixed(1) + ' t. Lo scarico di questo TK conta nello SCARICO EFFETTIVO.';
+      document.getElementById('xfer-save').hidden = true;
     } else {
-      kindEl.textContent = 'NETTO SCARICATO';
-      totalEl.textContent = '0.0 t';
+      title.textContent = id;
+      hint.textContent = 'Nessuna opzione trasferimento.';
+      document.getElementById('xfer-save').hidden = true;
     }
+
+    modal.hidden = false;
   }
 
   function resetTank(id) {
-    entries[id] = { start: '', startTime: '', end: '', endTime: '' };
+    entries[id] = emptyEntry();
     saveEntries();
     var card = document.querySelector('.tank[data-tank="' + id + '"]');
     if (card) {
@@ -557,12 +744,19 @@
   function bindCard(card, id) {
     var resetBtn = card.querySelector('.tank-reset');
     if (resetBtn) {
-      resetBtn.addEventListener('click', function () { resetTank(id); });
+      resetBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        resetTank(id);
+      });
+    }
+    var idEl = card.querySelector('.tank-id');
+    if (idEl) {
+      idEl.addEventListener('click', function () { openXferModal(id); });
     }
     card.querySelectorAll('input').forEach(function (inp) {
       inp.addEventListener('input', function () {
         var field = inp.getAttribute('data-f');
-        if (!entries[id]) entries[id] = {};
+        if (!entries[id]) entries[id] = emptyEntry();
         entries[id][field] = inp.value;
         saveEntries();
         updateResults();
@@ -570,7 +764,7 @@
       inp.addEventListener('focus', function () {
         if (inp.type === 'time' && !inp.value) {
           inp.value = nowTimeValue();
-          if (!entries[id]) entries[id] = {};
+          if (!entries[id]) entries[id] = emptyEntry();
           entries[id][inp.getAttribute('data-f')] = inp.value;
           saveEntries();
           updateResults();
@@ -584,18 +778,19 @@
     root.innerHTML = '';
 
     SLOP_TANKS.forEach(function (id) {
-      var e = entries[id] || { start: '', startTime: '', end: '', endTime: '' };
+      var e = entries[id] || emptyEntry();
       var card = document.createElement('article');
       card.className = 'tank';
       card.dataset.tank = id;
       card.innerHTML =
         '<div class="tank-head">' +
           '<div class="tank-head-left">' +
-            '<div class="tank-id">' + id + '</div>' +
+            '<div class="tank-id' + (CHARGE_TANKS[id] ? ' charge' : '') + '" title="Trasferimento">' + id + '</div>' +
             '<button type="button" class="tank-reset" title="Azzera solo ' + id + '">Azzera</button>' +
           '</div>' +
           '<div class="coeff"><strong>' + Number(coeffs[id]).toFixed(2) + '</strong> t/m</div>' +
         '</div>' +
+        '<div class="xfer-badge"></div>' +
         '<div class="row">' +
           '<div class="field-label">Ini</div>' +
           '<div><label>mm</label><input type="number" inputmode="decimal" step="any" data-f="start" value="' + (e.start ?? '') + '" placeholder="mm"></div>' +
@@ -617,10 +812,32 @@
     updateResults();
   }
 
+  document.getElementById('xfer-cancel').addEventListener('click', closeXferModal);
+  document.getElementById('xfer-modal').addEventListener('click', function (ev) {
+    if (ev.target === document.getElementById('xfer-modal')) closeXferModal();
+  });
+  document.getElementById('xfer-save').addEventListener('click', function () {
+    if (!xferEditing || !FEED_TANKS[xferEditing]) {
+      closeXferModal();
+      return;
+    }
+    if (!entries[xferEditing]) entries[xferEditing] = emptyEntry();
+    entries[xferEditing].transferTo = xferPick || '';
+    saveEntries();
+    setStatus(
+      xferPick
+        ? (xferEditing + ' trasferito a ' + xferPick)
+        : (xferEditing + ': nessun trasferimento'),
+      'ok'
+    );
+    closeXferModal();
+    updateResults();
+  });
+
   document.getElementById('btn-reset-coeff').addEventListener('click', resetCoeffs);
   document.getElementById('btn-reset').addEventListener('click', function () {
     SLOP_TANKS.forEach(function (id) {
-      entries[id] = { start: '', startTime: '', end: '', endTime: '' };
+      entries[id] = emptyEntry();
     });
     saveEntries();
     setStatus('Valori azzerati. Coefficienti invariati.', 'ok');
