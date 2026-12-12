@@ -631,7 +631,7 @@
           tonsEl.innerHTML = Math.max(0, burned).toFixed(1) + '<span class="unit">t</span>';
           if (burned > 0) {
             dirEl.className = 'dir scarico';
-            dirEl.textContent = '🔥 Bruciato';
+            dirEl.textContent = 'Bruciato';
           } else if (burned < 0) {
             dirEl.className = 'dir carico';
             dirEl.textContent = '↑ Netto +';
@@ -686,7 +686,7 @@
       if (CHARGE_TANKS[id] && burned != null) {
         showTons = Math.max(0, burned).toFixed(1) + ' t';
         tag = burned > 0
-          ? '<span class="rd scarico">🔥 bruc.</span>'
+          ? '<span class="rd scarico">bruciato</span>'
           : (burned < 0 ? '<span class="rd carico">↑ netto</span>' : '<span class="rd neutro">—</span>');
       } else if (isXfer) {
         showTons = tons.toFixed(1) + ' t';
