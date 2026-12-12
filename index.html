@@ -11,9 +11,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Slop" />
-  <link rel="manifest" href="manifest.json?v=slop6" />
-  <link rel="apple-touch-icon" href="slop-touch.png?v=slop6" />
-  <link rel="icon" type="image/png" href="favicon.png?v=slop6" />
+  <link rel="manifest" href="manifest.json?v=slop7" />
+  <link rel="apple-touch-icon" href="slop-touch.png?v=slop7" />
+  <link rel="icon" type="image/png" href="favicon.png?v=slop7" />
   <style>
     :root {
       --bg: #0b1220;
@@ -266,7 +266,7 @@
       display: flex;
       flex-direction: column;
       gap: 4px;
-      padding: 7px 8px;
+      padding: 8px;
       border-top: 1px solid var(--line);
       background: rgba(14, 116, 144, 0.18);
       font-size: 0.78rem;
@@ -275,31 +275,34 @@
     }
     .totals-main {
       display: flex;
-      align-items: center;
-      gap: 8px;
+      flex-direction: column;
+      gap: 2px;
     }
-    .totals-main strong {
-      margin-left: auto;
-      font-size: 1.05rem;
-      color: var(--text);
-      font-variant-numeric: tabular-nums;
-    }
-    .totals.scarico {
-      background: rgba(136, 19, 55, 0.28);
-      border-top-color: #9f1239;
-    }
-    .totals.scarico .totals-kind { color: #fecdd3; }
-    .totals.carico {
-      background: rgba(6, 78, 59, 0.35);
-      border-top-color: #065f46;
-    }
-    .totals.carico .totals-kind { color: #a7f3d0; }
     .totals-kind {
-      font-size: 0.72rem;
+      font-size: 0.8rem;
       font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
+      line-height: 1.15;
     }
+    .totals-main strong {
+      font-size: 1.25rem;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+    .totals.scarico {
+      background: rgba(136, 19, 55, 0.35);
+      border-top-color: #9f1239;
+    }
+    .totals.scarico .totals-kind,
+    .totals.scarico strong { color: #fecdd3; }
+    .totals.carico {
+      background: rgba(6, 78, 59, 0.42);
+      border-top-color: #065f46;
+    }
+    .totals.carico .totals-kind,
+    .totals.carico strong { color: #a7f3d0; }
     .totals-extra {
       font-size: 0.68rem;
       color: var(--muted);
@@ -328,7 +331,7 @@
     <ul class="riscontro-list" id="riscontro-list"></ul>
     <div class="totals" id="totals">
       <div class="totals-main">
-        <span class="totals-kind" id="total-kind">Totale</span>
+        <span class="totals-kind" id="total-kind">PRODOTTO —</span>
         <strong id="total-tons">—</strong>
       </div>
       <div class="totals-extra" id="total-extra" hidden></div>
@@ -496,23 +499,25 @@
     extraEl.hidden = true;
     extraEl.textContent = '';
 
-    // Prodotto uscito (livello ↓) = scaricato = valore positivo operativo
+    // Prodotto uscito (livello ↓) = SCARICATO; livello ↑ = CARICATO
     if (totalScarico > 0 && totalCarico <= 0) {
       totalsEl.classList.add('scarico');
-      kindEl.textContent = 'Scaricato';
+      kindEl.textContent = '↓ PRODOTTO SCARICATO';
       totalEl.textContent = totalScarico.toFixed(1) + ' t';
     } else if (totalCarico > 0 && totalScarico <= 0) {
       totalsEl.classList.add('carico');
-      kindEl.textContent = 'Caricato';
+      kindEl.textContent = '↑ PRODOTTO CARICATO';
       totalEl.textContent = totalCarico.toFixed(1) + ' t';
-    } else {
-      // Entrambi: in evidenza lo scaricato (positivo), sotto il caricato
+    } else if (totalScarico > 0 && totalCarico > 0) {
       totalsEl.classList.add('scarico');
-      kindEl.textContent = 'Scaricato';
+      kindEl.textContent = '↓ PRODOTTO SCARICATO';
       totalEl.textContent = totalScarico.toFixed(1) + ' t';
       extraEl.hidden = false;
-      extraEl.textContent = 'Caricato ' + totalCarico.toFixed(1) + ' t · netto scaricato ' +
+      extraEl.textContent = '↑ anche caricato ' + totalCarico.toFixed(1) + ' t · netto scaricato ' +
         Math.max(0, totalScarico - totalCarico).toFixed(1) + ' t';
+    } else {
+      kindEl.textContent = 'PRODOTTO —';
+      totalEl.textContent = '0.0 t';
     }
   }
 

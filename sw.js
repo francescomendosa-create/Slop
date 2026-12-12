@@ -1,5 +1,5 @@
-/* Slop service worker — cache statica per uso offline / installazione PWA */
-const CACHE = 'slop-v6';
+/* Slop service worker — HTML sempre dalla rete se possibile, poi cache */
+const CACHE = 'slop-v7';
 const ASSETS = [
   './',
   './index.html',
@@ -27,6 +27,25 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  const isHtml = req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/Slop/') || url.pathname.endsWith('/Slop');
+
+  if (isHtml) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((c) => c || caches.match('./index.html')))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(req).then((cached) => {
       const network = fetch(req)
