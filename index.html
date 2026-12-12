@@ -11,9 +11,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Slop" />
-  <link rel="manifest" href="manifest.json?v=slop5" />
-  <link rel="apple-touch-icon" href="slop-touch.png?v=slop5" />
-  <link rel="icon" type="image/png" href="favicon.png?v=slop5" />
+  <link rel="manifest" href="manifest.json?v=slop6" />
+  <link rel="apple-touch-icon" href="slop-touch.png?v=slop6" />
+  <link rel="icon" type="image/png" href="favicon.png?v=slop6" />
   <style>
     :root {
       --bg: #0b1220;
@@ -264,8 +264,8 @@
     .riscontro-list .rd.neutro { color: var(--muted); background: rgba(15, 23, 42, 0.5); border-color: var(--line); }
     .totals {
       display: flex;
-      gap: 8px;
-      align-items: center;
+      flex-direction: column;
+      gap: 4px;
       padding: 7px 8px;
       border-top: 1px solid var(--line);
       background: rgba(14, 116, 144, 0.18);
@@ -273,10 +273,36 @@
       color: var(--muted);
       font-weight: 650;
     }
-    .totals strong {
+    .totals-main {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .totals-main strong {
       margin-left: auto;
       font-size: 1.05rem;
       color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .totals.scarico {
+      background: rgba(136, 19, 55, 0.28);
+      border-top-color: #9f1239;
+    }
+    .totals.scarico .totals-kind { color: #fecdd3; }
+    .totals.carico {
+      background: rgba(6, 78, 59, 0.35);
+      border-top-color: #065f46;
+    }
+    .totals.carico .totals-kind { color: #a7f3d0; }
+    .totals-kind {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .totals-extra {
+      font-size: 0.68rem;
+      color: var(--muted);
       font-variant-numeric: tabular-nums;
     }
   </style>
@@ -301,8 +327,11 @@
     <div class="riscontro-title">Riscontro tonnellate</div>
     <ul class="riscontro-list" id="riscontro-list"></ul>
     <div class="totals" id="totals">
-      <span>Totale</span>
-      <strong id="total-tons">—</strong>
+      <div class="totals-main">
+        <span class="totals-kind" id="total-kind">Totale</span>
+        <strong id="total-tons">—</strong>
+      </div>
+      <div class="totals-extra" id="total-extra" hidden></div>
     </div>
   </section>
 
@@ -408,7 +437,8 @@
   }
 
   function updateResults() {
-    var total = 0;
+    var totalScarico = 0;
+    var totalCarico = 0;
     var counted = 0;
     var list = document.getElementById('riscontro-list');
     list.innerHTML = '';
@@ -418,8 +448,9 @@
       var tons = calcDeltaTons(id, e.start, e.end);
       var dir = direction(e.start, e.end);
       if (tons != null) {
-        total += tons;
         counted++;
+        if (dir === 'scarico') totalScarico += tons;
+        else if (dir === 'carico') totalCarico += tons;
       }
 
       var card = document.querySelector('.tank[data-tank="' + id + '"]');
@@ -450,12 +481,38 @@
     });
 
     var box = document.getElementById('riscontro');
+    var totalsEl = document.getElementById('totals');
+    var kindEl = document.getElementById('total-kind');
     var totalEl = document.getElementById('total-tons');
-    if (counted) {
-      box.hidden = false;
-      totalEl.textContent = total.toFixed(1) + ' t';
-    } else {
+    var extraEl = document.getElementById('total-extra');
+
+    if (!counted) {
       box.hidden = true;
+      return;
+    }
+
+    box.hidden = false;
+    totalsEl.classList.remove('scarico', 'carico');
+    extraEl.hidden = true;
+    extraEl.textContent = '';
+
+    // Prodotto uscito (livello ↓) = scaricato = valore positivo operativo
+    if (totalScarico > 0 && totalCarico <= 0) {
+      totalsEl.classList.add('scarico');
+      kindEl.textContent = 'Scaricato';
+      totalEl.textContent = totalScarico.toFixed(1) + ' t';
+    } else if (totalCarico > 0 && totalScarico <= 0) {
+      totalsEl.classList.add('carico');
+      kindEl.textContent = 'Caricato';
+      totalEl.textContent = totalCarico.toFixed(1) + ' t';
+    } else {
+      // Entrambi: in evidenza lo scaricato (positivo), sotto il caricato
+      totalsEl.classList.add('scarico');
+      kindEl.textContent = 'Scaricato';
+      totalEl.textContent = totalScarico.toFixed(1) + ' t';
+      extraEl.hidden = false;
+      extraEl.textContent = 'Caricato ' + totalCarico.toFixed(1) + ' t · netto scaricato ' +
+        Math.max(0, totalScarico - totalCarico).toFixed(1) + ' t';
     }
   }
 
