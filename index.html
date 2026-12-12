@@ -11,9 +11,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Slop" />
-  <link rel="manifest" href="manifest.json?v=slop4" />
-  <link rel="apple-touch-icon" href="slop-touch.png?v=slop4" />
-  <link rel="icon" type="image/png" href="favicon.png?v=slop4" />
+  <link rel="manifest" href="manifest.json?v=slop5" />
+  <link rel="apple-touch-icon" href="slop-touch.png?v=slop5" />
+  <link rel="icon" type="image/png" href="favicon.png?v=slop5" />
   <style>
     :root {
       --bg: #0b1220;
@@ -127,13 +127,15 @@
       min-width: 0;
     }
     button.tank-reset {
-      padding: 3px 6px;
-      font-size: 0.6rem;
+      padding: 4px 7px;
+      font-size: 0.62rem;
       line-height: 1;
       border-radius: 5px;
-      color: var(--muted);
+      color: #fecdd3;
+      border-color: #9f1239;
+      background: rgba(136, 19, 55, 0.35);
     }
-    button.tank-reset:active { color: var(--text); }
+    button.tank-reset:active { opacity: 0.8; }
     .coeff {
       font-size: 0.65rem;
       color: var(--muted);
@@ -287,7 +289,7 @@
     </div>
     <div class="actions">
       <button type="button" class="primary" id="btn-reset-coeff">Coeff.</button>
-      <button type="button" id="btn-reset">Azzera</button>
+      <button type="button" id="btn-reset">Azzera tutto</button>
     </div>
   </header>
 
@@ -465,7 +467,7 @@
       card.querySelectorAll('input').forEach(function (inp) { inp.value = ''; });
     }
     updateResults();
-    setStatus('Reset ' + id, 'ok');
+    setStatus('Azzerato ' + id, 'ok');
   }
 
   function bindCard(card, id) {
@@ -506,7 +508,7 @@
         '<div class="tank-head">' +
           '<div class="tank-head-left">' +
             '<div class="tank-id">' + id + '</div>' +
-            '<button type="button" class="tank-reset" title="Azzera ' + id + '">Reset</button>' +
+            '<button type="button" class="tank-reset" title="Azzera solo ' + id + '">Azzera</button>' +
           '</div>' +
           '<div class="coeff"><strong>' + Number(coeffs[id]).toFixed(2) + '</strong> t/m</div>' +
         '</div>' +
